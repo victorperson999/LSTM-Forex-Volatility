@@ -1,0 +1,23 @@
+# Python / virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Raw & processed market data (NEVER commit data to git)
+data/
+
+# Large model checkpoints & scratch outputs
+results/checkpoints/
+*.pt
+*.pth
+*.bi5
+*.tmp
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

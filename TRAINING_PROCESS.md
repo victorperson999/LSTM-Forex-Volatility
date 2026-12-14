@@ -87,10 +87,36 @@ We evaluate both models on **Log-RV MSE** (symmetric error in log space) and **Q
 
 ---
 
-## 6. Reproducing These Figures
+## 6. Exact Training Specification & Commands Used (Reproducibility)
 
-All charts above are generated automatically from `results/` via:
+For writing the **Model Architecture & Training** section of the report, every hyperparameter and training setting we ran is summarized below:
+
+| Setting | Value Used | Where Defined |
+|---|---|---|
+| Loss function | MSE on standardized $\log\text{RV}$ | `src/fx_vol/train.py` |
+| Optimizer | Adam (`betas=(0.9, 0.999)`) | `src/fx_vol/train.py` |
+| Batch size | `256` (train windows shuffled; val/test batch `512`, unshuffled) | `src/fx_vol/config.py` |
+| Gradient clipping | Global L2 norm clipped to `1.0` | `src/fx_vol/train.py` |
+| Max epochs & early stopping | Max `50` epochs; stop after `5` epochs with no val MSE improvement; restore `deepcopy` of best val-MSE checkpoint | `src/fx_vol/train.py` |
+| Search budget & sampling | `20` unique configs sampled without replacement (`search_seed=413`) from the 216-config Table 1 grid, ranked strictly on 2024 val MSE | `src/fx_vol/train.py` |
+| Final evaluation | Best val config retrained from scratch on 5 seeds (`0, 1, 2, 3, 4`), evaluated on 2025 test set (mean ± sample std) | `src/fx_vol/train.py` |
+| Hardware & runtime | 12-core CPU (`torch 2.15`), 3 pairs run in parallel with `--threads 4` each (~69 min total for all 75 LSTM runs) | `LOGS.md` |
+
+Exact commands executed to produce everything in `results/` and `figures/`:
 
 ```bash
+# 1. Download & preprocess 2016-2025 data for all 3 pairs
+uv run python -m fx_vol.data.download --source hf --pairs EURUSD USDCAD USDJPY --workers 8
+uv run python -m fx_vol.data.preprocess --pairs EURUSD USDCAD USDJPY
+
+# 2. Fit & evaluate HAR-D baseline on identical locked timestamps
+uv run python -m fx_vol.train har --pairs EURUSD USDCAD USDJPY
+
+# 3. Run 20-trial search + 5-seed final evaluation (run in parallel per pair)
+uv run python -m fx_vol.train --threads 4 search --pair EURUSD --trials 20 --search-seed 413
+uv run python -m fx_vol.train --threads 4 eval-seeds --pair EURUSD --seeds 0 1 2 3 4
+# (Same two commands repeated for USDCAD and USDJPY)
+
+# 4. Regenerate all training & comparison figures
 uv run python -m fx_vol.plots
 ```

@@ -4,7 +4,7 @@ CSC413 Final Project (University of Toronto) — **William Penn, Victor Jiang, B
 
 We forecast next-hour **log realized volatility** ($\log \text{RV}$) for three major FX pairs (**EUR/USD, USD/CAD, USD/JPY**) using a compact, per-pair **LSTM** benchmarked against an hourly **HAR-D** linear baseline on identical chronological splits (`2016–2023` train, `2024` val, `2025` test).
 
-> **Teammates:** See [LOGS.md](LOGS.md) for the chronological experiment & engineering log and [DATA_SOURCES.md](DATA_SOURCES.md) for full data provenance and UTC timestamp verification.
+> **Teammates:** Start with [TODO.md](TODO.md) for open tasks, [TRAINING_PROCESS.md](TRAINING_PROCESS.md) for a visual plain-English walkthrough of how the models were trained, [LOGS.md](LOGS.md) for the chronological work log, and [DATA_SOURCES.md](DATA_SOURCES.md) for full data provenance.
 
 ---
 
@@ -40,8 +40,11 @@ uv run python -m fx_vol.train eval-seeds --pair EURUSD --seeds 0 1 2 3 4
 
 ```text
 ├── README.md                  # Project overview, quickstart, results, remaining checklist
-├── LOGS.md                    # Plain-English chronological work & experiment log
+├── TODO.md                    # Open team checklist (required tasks, stretch ablations, report)
+├── TRAINING_PROCESS.md        # Visual plain-English guide to how models were trained + plots
+├── LOGS.md                    # Chronological engineering & experiment log
 ├── DATA_SOURCES.md            # Dukascopy / HF mirror provenance & DST verification
+├── figures/                   # Generated training curves, search & comparison PNGs
 ├── pyproject.toml             # Dependencies & build config (fx-vol)
 ├── src/fx_vol/
 │   ├── config.py              # Pairs, split boundaries, HAR lags, Table 1 search space
@@ -104,10 +107,9 @@ Hyperparameters were tuned per pair via 20 unique random-search trials (train/va
 
 ---
 
-## Remaining Deliverables Checklist (Before Final Submission)
+## Remaining Deliverables
 
-- [ ] Add updated **Model Architecture Figure** to README & report (label all 7 inputs, Dropout, Linear head, and next-hour $\log\text{RV}$ output per TA feedback).
-- [ ] Plot **training/validation curves** from `results/final/{PAIR}/seed_*.json` and embed in README & report.
-- [ ] Extract **two concrete test-set examples** (1 successful, 1 unsuccessful) + trading-session/volatility-regime subgroup breakdowns from `results/final/{PAIR}/seed_*_test_preds.parquet` and `results/har/{PAIR}_test_preds.parquet`.
-- [ ] Add **Ethical Considerations** section and finalize **Authors / Work Division** summary in README.
-- [ ] Complete 8-page NeurIPS LaTeX final report incorporating all TA proposal feedback.
+See [TODO.md](TODO.md) for the complete interactive checklist covering:
+- Remaining required analysis & figures (subgroup/DM test, 2 test-set examples, updated architecture diagram, optional 5-min RV check)
+- Stretch academic paper ablations (No-HAR / Residual LSTM, QLIKE Duan-smearing correction, regime/leverage analysis)
+- Final README rubric items & 8-page NeurIPS report + TA feedback revisions

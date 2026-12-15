@@ -398,9 +398,8 @@ def download_years_hf_batch(
     for y in needed_years:
         t_start = pd.Timestamp(y, 1, 1, tz="UTC")
         t_end = pd.Timestamp(y, 12, 31, 23, 59, 59, tz="UTC")
-        df_y = all_df[(all_df["open_time"] >= t_start) & (all_df["open_time"] <= t_end)].reset_index(
-            drop=True
-        )
+        mask_y = (all_df["open_time"] >= t_start) & (all_df["open_time"] <= t_end)
+        df_y = all_df.loc[mask_y].reset_index(drop=True)
         out_path = output_root / pair.symbol / f"{y}.parquet"
         _write_parquet_atomic(df_y, out_path)
         paths.append(out_path)

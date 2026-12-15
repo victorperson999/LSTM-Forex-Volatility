@@ -7,7 +7,7 @@ __pycache__/
 .ruff_cache/
 
 # Raw & processed market data (NEVER commit data to git)
-data/
+/data/
 
 # Large model checkpoints & scratch outputs
 results/checkpoints/

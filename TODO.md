@@ -20,18 +20,14 @@ Shared checklist for **William Penn, Victor Jiang, and Bastien Wu**. Completed i
 
 ## 1. Required Analysis & Figures (Before Writing Report)
 
-- [ ] **Test subgroup & regime analysis + statistical significance test** *(promised in proposal Abstract)*
-  - Slice saved 2025 test predictions (`results/final/{PAIR}/seed_*_test_preds.parquet` vs. `results/har/{PAIR}_test_preds.parquet`) by:
-    - Trading session (Asian, London, New York, London–NY overlap)
-    - Volatility regime (calm vs. top-10% high-volatility shock hours)
-  - Run a Diebold-Mariano (DM) test to report $p$-values for HAR-D vs. LSTM differences on MSE and QLIKE.
-- [ ] **Extract 2 concrete 2025 test-set case studies** *(required for README & Discussion)*
-  - Select 1 **successful** prediction and 1 **unsuccessful** prediction from the 2025 test set (plot the preceding $N$-hour context window, HAR-D vs. LSTM prediction, and actual next-hour $\log\text{RV}$, plus explain what happened in the market).
-- [ ] **Redraw Model Architecture Figure** *(explicit TA deduction on proposal Page 6: 1.5/2)*
-  - Create a clean vector/TikZ figure labeling **all 7 input features** ($y_i$, $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, $\bar{y}_i^{(504)}$, $R_i$, $\sin$, $\cos$), the LSTM sequence, **Dropout on $h_t$**, the **Linear head**, and the **next-hour $\log\text{RV}$ output ($\hat{y}_{t+1}$)**.
-  - Write a descriptive, screen-reader-accessible caption and reference the figure in the body text.
+- [x] **Test subgroup & regime analysis + statistical significance test** *(completed via `src/fx_vol/analysis.py` -> `results/analysis/subgroup_summary.json` and `figures/session_regime_breakdown.png`)*
+  - Sliced saved 2025 test predictions by trading session (Asian, London, Lon-NY overlap, NY afternoon, Rollover), realized volatility regime (calm/mid/shock), and prior-hour signed return $R_t$, plus Diebold-Mariano (DM) tests on MSE and QLIKE.
+- [x] **Extract 2 concrete 2025 test-set case studies** *(completed via `figures/test_case_studies.png` and `results/analysis/subgroup_summary.json`)*
+  - EUR/USD successful (`2025-01-27 05:00 UTC`, err `0.0001` vs HAR-D `0.0347`) and unsuccessful (`2025-04-02 20:00 UTC` US tariff shock, ~15x RV jump at NY close).
+- [x] **Redraw Model Architecture Figure** *(completed via `figures/model_architecture.png`)*
+  - Labels all 7 input features ($y_i$, $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, $\bar{y}_i^{(504)}$, $R_i$, $\sin$, $\cos$), Dropout on $h_t$, Linear head, unstandardization, next-hour $\log\text{RV}$ output ($\hat{y}_{t+1}$), and exact parameter counts. *(Still needs a descriptive, accessible caption and in-text reference when embedded into the final paper & README.)*
 - [ ] **Optional proposal check: 5-minute returns RV sanity check** *(mentioned in proposal Section 2)*
-  - Recompute hourly RV from 5-minute returns on the same dates and check whether HAR-D vs. LSTM conclusions hold.
+  - Recompute hourly RV from 5-minute returns on the same dates and check whether HAR-D vs. LSTM conclusions hold. *(Requires running `download` + `preprocess` locally first, plus a small 5-minute aggregation helper since `preprocess.py` enforces 60-second spacing.)*
 
 ---
 
@@ -39,14 +35,15 @@ Shared checklist for **William Penn, Victor Jiang, and Bastien Wu**. Completed i
 
 Keep the proposal's core HAR-D vs. compact LSTM table as the main result, and add these fast, targeted ablations/analyses to strengthen **Results**, **Discussion**, and **Limitations**:
 
-- [ ] **Ablation A — Feature & Residual LSTM Study** *(~5–10 min compute)*
-  - Train a **No-HAR LSTM** (`[y, ret_1h, sin, cos]` only) to test whether passing explicit 24h/120h/504h HAR averages actually improves LSTM performance or whether the LSTM learns long memory on its own.
+- [ ] **Ablation A — Feature & Residual LSTM Study** *(~5–10 min compute; **always pass `--results-dir results_ablation`** so you never overwrite committed `results/final/`)*
+  - Train a **No-HAR LSTM** (`[y, ret_1h, sin, cos]` only — requires updating the 7-feature assertion in `src/fx_vol/data/dataset.py` or using a separate feature-subset loader) to test whether passing explicit 24h/120h/504h HAR averages actually improves LSTM performance.
   - Train a **Residual LSTM** (`HAR-D + LSTM` predicting $y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}$) to test whether letting OLS handle the linear baseline & seasonality allows the LSTM to beat HAR-D on USD/CAD and 2025 USD/JPY too.
-- [ ] **Ablation B — Jensen's Inequality / QLIKE Variance-Bias Correction** *(zero retraining)*
+- [ ] **Ablation B — Jensen's Inequality / QLIKE Variance-Bias Correction** *(zero retraining for Gaussian approximation; ~5 min retraining for exact Duan smearing)*
   - Because MSE on $\log\text{RV}$ estimates $\mathbb{E}[\log\text{RV}]$, naive $\hat{\sigma}^2 = \exp(2\hat{y})$ systematically underestimates $\mathbb{E}[\text{RV}^2]$.
-  - Apply a train-only Duan smearing correction ($\hat{c} = \text{mean}(\exp(2(y_{\text{train}} - \hat{y}_{\text{train}})))$) to both HAR-D and LSTM and report how much QLIKE improves (connecting directly to Patton 2011).
-- [ ] **Ablation C — Regime & Leverage-Effect Diagnosis** *(zero retraining)*
-  - Test whether the LSTM's gains on EUR/USD (2024 & 2025) and USD/JPY (turbulent 2024) concentrate during **volatility spikes** or **large signed hourly returns $R_i$** (asymmetry/leverage information that HAR-D discards), explaining *why* LSTM wins in high-liquidity / shock regimes while 28-parameter HAR-D excels in calm regimes.
+  - **Zero-retraining option:** Apply the Gaussian residual correction $\exp(2 \cdot \text{train\_mse})$ using `history[best_epoch - 1]["train_mse"]` already saved in `results/final/{PAIR}/seed_*.json` (and `train_metrics["mse"]` in `results/har/{PAIR}_har.json`).
+  - **Exact Duan smearing option:** Retrain the 15 fast final seeds (~5 min) to record `y_hat_train` and compute $\hat{c} = \text{mean}(\exp(2(y_{\text{train}} - \hat{y}_{\text{train}})))$ (not currently saved on disk).
+- [ ] **Ablation C — Regime & Leverage-Effect Write-Up** *(numbers already computed in `results/analysis/subgroup_summary.json` and `figures/session_regime_breakdown.png`)*
+  - Write up how LSTM gains concentrate in active Western sessions (`Lon-NY -4.1% to -7.1%`) and after large signed hourly returns $R_t$ across all 3 pairs, while HAR-D's 23 exact hour dummies beat smooth `sin/cos` clock features during quiet Asian and Rollover hours.
 
 ---
 
@@ -55,10 +52,10 @@ Keep the proposal's core HAR-D vs. compact LSTM table as the main result, and ad
 Update `README.md` so every required rubric component is complete:
 
 - [ ] Introduction stating the deep learning model being built
-- [ ] Embed updated **Model Architecture Figure** (with all 7 inputs + output clearly labeled)
-- [ ] Parameter count & layer-by-layer breakdown *(already drafted in `README.md` — verify against final models)*
-- [ ] Embed **2 real test-set examples** (1 successful, 1 unsuccessful)
-- [ ] Data source, summary statistics, transformations, and chronological split justification *(already drafted — add any 5-min RV / drop-by-hour figures)*
+- [ ] Embed updated **Model Architecture Figure** (`figures/model_architecture.png`, all 7 inputs + output clearly labeled)
+- [ ] Parameter count & layer-by-layer breakdown *(exact counts live in `results/final/{PAIR}/summary.json` and `TRAINING_PROCESS.md`; copy into final submission `README.md`)*
+- [ ] Embed **2 real test-set examples** (`figures/test_case_studies.png`, 1 successful + 1 unsuccessful)
+- [ ] Data source, summary statistics, transformations, and chronological split justification *(full stats in `DATA_SOURCES.md` and `data/processed/*_meta.json`)*
 - [ ] Embed **training curve** of the final model (`figures/training_curves.png`) + hyperparameter tuning summary (`figures/window_sensitivity.png`)
 - [ ] Quantitative + qualitative results and justification for why performance is reasonable
 - [ ] **Ethical Considerations** section (misuse, single-provider & shock-period limitations)

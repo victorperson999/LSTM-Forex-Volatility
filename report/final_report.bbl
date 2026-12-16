@@ -1,4 +1,4 @@
-\begin{thebibliography}{17}
+\begin{thebibliography}{18}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -44,6 +44,12 @@ Alexander~Jakob Dautel, Wolfgang~Karl H{\"a}rdle, Stefan Lessmann, and
 \newblock Forex exchange rate forecasting using deep recurrent neural networks.
 \newblock \emph{Digital Finance}, 2\penalty0 (1):\penalty0 69--96, 2020.
 \newblock \doi{10.1007/s42521-020-00019-x}.
+
+\bibitem[Diebold and Mariano(1995)]{diebold1995}
+Francis~X. Diebold and Roberto~S. Mariano.
+\newblock Comparing predictive accuracy.
+\newblock \emph{Journal of Business \& Economic Statistics}, 13\penalty0
+  (3):\penalty0 253--263, 1995.
 
 \bibitem[Duan(1983)]{duan1983}
 Naihua Duan.

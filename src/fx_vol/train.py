@@ -1,5 +1,3 @@
-"""Training, hyperparameter search, HAR-D baseline, and 5-seed evaluation CLI."""
-
 from __future__ import annotations
 
 import argparse
@@ -132,12 +130,9 @@ def train_single_lstm(
     return_val_preds: bool = False,
     return_train_preds: bool = False,
 ) -> dict[str, Any]:
-    """Train one compact LSTM on chronological train/val split with early stopping.
+    """Train one LSTM with early stopping, restoring the best validation-MSE weights.
 
-    Restores `copy.deepcopy(model.state_dict())` from the best validation-MSE epoch.
-    Test set is NEVER touched unless `eval_test=True`. With `return_val_preds=True` or
-    `return_train_preds=True`, best-epoch unshuffled eval predictions are returned under
-    `_val_preds` / `_train_preds` (pop before saving to JSON).
+    Touches test only if `eval_test`; pop any `_*_preds` arrays before saving to JSON.
     """
     t0 = time.monotonic()
     set_seed(seed)

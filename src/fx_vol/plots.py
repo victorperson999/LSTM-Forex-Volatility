@@ -1,5 +1,3 @@
-"""Generate clean visuals from saved HAR-D and LSTM experiment results."""
-
 from __future__ import annotations
 
 import json

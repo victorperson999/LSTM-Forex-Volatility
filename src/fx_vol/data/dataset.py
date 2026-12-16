@@ -1,5 +1,3 @@
-"""Contiguous tensor PyTorch Dataset and locked timestamp alignment for HAR-D & LSTM."""
-
 from __future__ import annotations
 
 import json
@@ -28,9 +26,9 @@ class PreparedPairData:
     symbol: str
     df: pd.DataFrame
     meta: dict[str, Any]
-    x_std: torch.Tensor  # shape (T, 7), float32 (warmup rows 0..502 contain NaN, never accessed)
-    y_std: torch.Tensor  # shape (T,), float32
-    y_raw: np.ndarray  # shape (T,), float64
+    x_std: torch.Tensor  # (T, 7); warmup rows are NaN but never indexed
+    y_std: torch.Tensor  # (T,)
+    y_raw: np.ndarray  # (T,)
     target_mean: float
     target_std: float
     train_end_indices: np.ndarray
@@ -44,18 +42,12 @@ def get_locked_split_indices(
     *,
     min_target_idx: int = MIN_LOCKED_TARGET_IDX,
 ) -> np.ndarray:
-    """Return 0-based feature-end row indices `t` for targets `t + 1` in `split`.
-
-    Locks `t + 1 >= min_target_idx` (default 623 = 503 + max_N) so every LSTM window
-    `[t - N + 1 .. t]` for all N in {12, 24, 48, 120} contains zero NaN HAR-504 values
-    and HAR-D + every LSTM config evaluate on the exact same target timestamps.
-    """
+    """Return feature-end indices `t` whose targets `t + 1` fall in `split`."""
     min_end_idx = min_target_idx - 1
     row_positions = np.arange(len(df), dtype=np.int64)
     split_match = (df["split"] == split).fillna(False).to_numpy(dtype=bool)
     mask = (row_positions >= min_end_idx) & split_match
     end_indices = row_positions[mask]
-    # Defensive invariant: every selected row must have a valid next-hour target t + 1 < len(df)
     if len(end_indices) > 0 and int(end_indices[-1]) >= len(df) - 1:
         raise ValueError(f"Split '{split}' includes final row without target t+1.")
     return end_indices
@@ -149,7 +141,6 @@ class VolatilityWindowDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
                 f"Maximum target index {max_target} out of bounds for length {len(y_std)}."
             )
 
-        # Verify every accessible feature row and target is strictly finite (zero NaN poisoning)
         used_x = x_std[min_start : int(np.max(end_indices)) + 1]
         if not torch.isfinite(used_x).all():
             raise ValueError(

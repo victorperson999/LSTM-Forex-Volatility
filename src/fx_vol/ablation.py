@@ -1,19 +1,3 @@
-"""Ablation A: No-HAR LSTM and Residual (HAR-D + LSTM) LSTM vs. HAR-D and the full LSTM.
-
-Both variants reuse each pair's tuned config from `results/search/{PAIR}/summary.json`, the same
-5 final seeds, and the identical locked train/val/test target hours as HAR-D and the full LSTM.
-
-- `no_har`: inputs reduced to `[y, ret_1h, hour_sin, hour_cos]` (drops the 24h/120h/504h HAR
-  averages), testing whether the explicit HAR features help the LSTM.
-- `residual`: HAR-D is fit on the train split only (exactly as the baseline), and the LSTM (same
-  7 inputs) is trained on `y_{t+1} - y_hat_HAR_{t+1}`; the forecast is `y_hat_HAR + residual`.
-  MSE/QLIKE/RMSE/MAE depend only on `y - y_hat`, so residual-scale training and early stopping
-  are equivalent to final-scale ones; R^2 is recomputed on the original log-RV scale.
-
-Outputs go to `{results_dir}/{variant}/final/{PAIR}/` (default `results_ablation/`) and never touch
-the committed `results/final/`.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -60,11 +44,7 @@ def make_no_har_data(data: PreparedPairData) -> PreparedPairData:
 
 
 def make_residual_data(data: PreparedPairData) -> tuple[PreparedPairData, np.ndarray]:
-    """Return (residual-target data, har_next) where har_next[t + 1] is HAR-D's forecast.
-
-    HAR-D is fit on train targets only. The residual target is standardized with train-split
-    residual statistics. Rows that are not a locked target stay NaN and are never accessed.
-    """
+    """Return (data with target y minus HAR-D's forecast, har_next); HAR-D is fit on train only."""
     har = HARDModel().fit(data.df, data.train_end_indices)
     all_end = np.concatenate([data.train_end_indices, data.val_end_indices, data.test_end_indices])
     har_next = np.full(len(data.y_raw), np.nan, dtype=np.float64)
@@ -142,7 +122,7 @@ def run_ablation(
         if har_next is not None:
             val_preds = val_preds + har_next[val_idx + 1]
             test_preds = test_preds + har_next[test_idx + 1]
-        # Recompute on the original log-RV scale (identical for no_har; fixes R^2 for residual)
+        # Rescore on the original scale: R^2 differs for residual-scale predictions
         res["val_metrics"] = evaluate_predictions(y_val_true, val_preds)
         res["test_metrics"] = evaluate_predictions(y_test_true, test_preds)
         res["variant"] = variant

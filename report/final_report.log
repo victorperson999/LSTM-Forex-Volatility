@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.26 (MiKTeX 24.4) (preloaded format=pdflatex 2025.1.18)  15 DEC 2026 21:39
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (MiKTeX 24.4) (preloaded format=pdflatex 2025.1.18)  15 DEC 2026 21:56
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -510,7 +510,7 @@ Package microtype Info: Loading generic protrusion settings for font family
 <architecture.png, id=163, 850.17625pt x 685.56125pt>
 File: architecture.png Graphic file (type png)
 <use architecture.png>
-Package pdftex.def Info: architecture.png  used on input line 201.
+Package pdftex.def Info: architecture.png  used on input line 202.
 (pdftex.def)             Requested size: 238.49341pt x 192.31151pt.
 
 
@@ -518,50 +518,51 @@ Package pdftex.def Info: architecture.png  used on input line 201.
 pdfTeX warning (ext4): destination with the same identifier (name{table.1}) has been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.222 
+l.223 
       
 pdfTeX warning (ext4): destination with the same identifier (name{table.2}) has been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.222 
+l.223 
       ]
 
 [5
 pdfTeX warning (ext4): destination with the same identifier (name{figure.1}) has been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.231 
+l.236 
        <./architecture.png>]
 <ablation_c_regime_leverage.png, id=208, 2619.7875pt x 1375.1375pt>
 File: ablation_c_regime_leverage.png Graphic file (type png)
 <use ablation_c_regime_leverage.png>
-Package pdftex.def Info: ablation_c_regime_leverage.png  used on input line 263.
-(pdftex.def)             Requested size: 278.23827pt x 146.04085pt.
-<qlike_bias_correction.png, id=209, 2601.72pt x 830.10126pt>
-File: qlike_bias_correction.png Graphic file (type png)
-<use qlike_bias_correction.png>
-Package pdftex.def Info: qlike_bias_correction.png  used on input line 270.
-(pdftex.def)             Requested size: 298.11374pt x 95.11131pt.
+Package pdftex.def Info: ablation_c_regime_leverage.png  used on input line 271.
+(pdftex.def)             Requested size: 397.48499pt x 208.63278pt.
 
 
 [6
 pdfTeX warning (ext4): destination with the same identifier (name{table.3}) has been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.279 
-      
+l.276 \newpage
+              
 pdfTeX warning (ext4): destination with the same identifier (name{figure.2}) has been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.279 
-      
+l.276 \newpage
+               <./ablation_c_regime_leverage.png (PNG copy)>]
+<qlike_bias_correction.png, id=217, 2601.72pt x 830.10126pt>
+File: qlike_bias_correction.png Graphic file (type png)
+<use qlike_bias_correction.png>
+Package pdftex.def Info: qlike_bias_correction.png  used on input line 280.
+(pdftex.def)             Requested size: 397.48499pt x 126.81508pt.
+
+
+[7
 pdfTeX warning (ext4): destination with the same identifier (name{figure.3}) has been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.279 
-       <./ablation_c_regime_leverage.png (PNG copy)> <./qlike_bias_correction.png (PNG copy)>]
-
-[7]
+l.300 
+       <./qlike_bias_correction.png (PNG copy)>]
 
 [8] (final_report.bbl)
 
@@ -574,17 +575,17 @@ Package rerunfilecheck Info: File `final_report.out' has not changed.
 (rerunfilecheck)             Checksum: B5B05E3BD91888885480C6E77C52DCC0;1471.
  ) 
 Here is how much of TeX's memory you used:
- 13617 strings out of 473897
- 214865 string characters out of 5726462
- 654483 words of memory out of 5000000
- 36003 multiletter control sequences out of 15000+600000
- 596455 words of font info for 210 fonts, out of 8000000 for 9000
+ 13640 strings out of 473897
+ 215127 string characters out of 5726462
+ 653789 words of memory out of 5000000
+ 36007 multiletter control sequences out of 15000+600000
+ 597384 words of font info for 220 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  75i,11n,79p,1621b,543s stack positions out of 10000i,1000n,20000p,200000b,200000s
  <C:\Users\bacon\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\ectt1000.pk><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmbx10.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cmextra/cmex9.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi5.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi6.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi7.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi9.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr6.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr7.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr9.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy6.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy7.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy9.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/symbols/msbm10.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><C:/Users/bacon/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb>
-Output written on final_report.pdf (9 pages, 797814 bytes).
+Output written on final_report.pdf (9 pages, 797659 bytes).
 PDF statistics:
- 392 PDF objects out of 1000 (max. 8388607)
- 75 named destinations out of 1000 (max. 500000)
+ 396 PDF objects out of 1000 (max. 8388607)
+ 79 named destinations out of 1000 (max. 500000)
  38512 words of extra memory for PDF output out of 42996 (max. 10000000)
 

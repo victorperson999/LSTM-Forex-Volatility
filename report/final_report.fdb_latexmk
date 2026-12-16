@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex final_report"] 1797388758.26352 "final_report.aux" "final_report.bbl" "final_report" 1797388760.69582 0
-  "./references.bib" 1797387524 5594 3f2ec19631a17521a74d84d5ea9c9ce1 ""
+["bibtex final_report"] 1797389743.65539 "final_report.aux" "final_report.bbl" "final_report" 1797389774.37048 0
+  "./references.bib" 1797389257 5869 086020ff6d503a7805f30e71fae1d240 ""
   "C:/Users/bacon/AppData/Local/Programs/MiKTeX/bibtex/bst/natbib/plainnat.bst" 1284455456 26816 ffe5423d2019860bad9f54bc402fac15 ""
-  "final_report.aux" 1797388759 10131 e1603dc1762f7f6ba53aef9d40597395 "pdflatex"
+  "final_report.aux" 1797389773 9780 babf85922d2925e9b0818752385b4eef "pdflatex"
   (generated)
   "final_report.bbl"
   "final_report.blg"
   (rewritten before read)
-["pdflatex"] 1797388758.61243 "c:/Users/bacon/repos/csc413/LSTM-Forex-Volatility/report/final_report.tex" "final_report.pdf" "final_report" 1797388760.69653 0
+["pdflatex"] 1797389771.99257 "c:/Users/bacon/repos/csc413/LSTM-Forex-Volatility/report/final_report.tex" "final_report.pdf" "final_report" 1797389774.37128 0
   "C:/Users/bacon/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map" 1797377142 475426 7223a0d0eb60a07a9a694768a50b3c86 ""
   "C:/Users/bacon/AppData/Local/MiKTeX/fonts/pk/ljfour/jknappen/ec/dpi600/ectt1000.pk" 1793627511 20028 279ee35b08f7765a56401884580e1518 ""
   "C:/Users/bacon/AppData/Local/MiKTeX/miktex/data/le/pdftex/pdflatex.fmt" 1737250137 11948315 3f29f7ddd7e7522c5b2f2b0b2c52ae9f ""
@@ -136,11 +136,11 @@
   "C:/Users/bacon/AppData/Local/Programs/MiKTeX/tex/latex/xcolor/xcolor.sty" 1729265222 55384 b454dec21c2d9f45ec0b793f0995b992 ""
   "ablation_c_regime_leverage.png" 1797385437 238383 b570dc6717db37733403833edbebfe20 ""
   "architecture.png" 1797385004 92275 273a07924579be260eb3d1f61abe63a6 ""
-  "c:/Users/bacon/repos/csc413/LSTM-Forex-Volatility/report/final_report.tex" 1797388755 34928 84beb8f53fa03637ff6687a1d95ac500 ""
-  "final_report.aux" 1797388759 10131 e1603dc1762f7f6ba53aef9d40597395 "pdflatex"
-  "final_report.bbl" 1797388758 5084 9b5cf28a007894d4d529d2ef60c2b2a9 "bibtex final_report"
-  "final_report.out" 1797388759 1471 b5b05e3bd91888885480c6e77c52dcc0 "pdflatex"
-  "final_report.tex" 1797388755 34928 84beb8f53fa03637ff6687a1d95ac500 ""
+  "c:/Users/bacon/repos/csc413/LSTM-Forex-Volatility/report/final_report.tex" 1797389771 34691 a6f8f2c92e9830577af70032874b39cb ""
+  "final_report.aux" 1797389773 9780 babf85922d2925e9b0818752385b4eef "pdflatex"
+  "final_report.bbl" 1797389743 5329 e94895f4767df953272ec0a0102e7290 "bibtex final_report"
+  "final_report.out" 1797389773 1471 b5b05e3bd91888885480c6e77c52dcc0 "pdflatex"
+  "final_report.tex" 1797389771 34691 a6f8f2c92e9830577af70032874b39cb ""
   "neurips_2026.sty" 1797381037 14147 f447d3302c8719cb27619a074c876b44 ""
   "qlike_bias_correction.png" 1797385423 189142 409aa33cd201c54187b2dde80e4c35ca ""
   (generated)

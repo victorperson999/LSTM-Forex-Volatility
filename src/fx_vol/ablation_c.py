@@ -1,19 +1,3 @@
-"""Ablation C: Regime, Session, and Leverage-Effect Diagnosis (HAR-D vs Full LSTM vs Residual LSTM).
-
-Purely read-only over committed `results/har/`, `results/final/`, `results_ablation/residual/`,
-and local `data/processed/`. Tests the structural mechanism explaining why direct Full LSTM
-trailed HAR-D in quiet Asian/Rollover hours while Residual LSTM (HAR-D + LSTM) beats HAR-D on
-all three pairs:
-  1. Trading-session breakdown (5 UTC sessions) with Diebold-Mariano p-values per session.
-  2. Realized volatility regime breakdown (Calm <=p50, Mid p50-p90, Shock >p90).
-  3. Prior-hour signed return R_t breakdown (Large neg <=p15, Small, Large pos >=p85) to isolate
-     directional / leverage-effect gains unavailable to HAR-D.
-
-Outputs:
-  - results_ablation/regime_leverage/summary.json
-  - figures/ablation_c_regime_leverage.png
-"""
-
 from __future__ import annotations
 
 import json
@@ -71,11 +55,7 @@ def diebold_mariano_masked(
     *,
     max_lag: int = 24,
 ) -> dict[str, float]:
-    """Diebold-Mariano test on a subgroup preserving chronological spacing for Bartlett HAC.
-
-    Zero-masks unselected timestamps on the full time series rather than slicing them out, so
-    autocovariance lags `k=1..max_lag` remain true hourly lags instead of bridging multi-day gaps.
-    """
+    """Diebold-Mariano test on a subgroup, zero-masking other hours so HAC lags stay hourly."""
     a = np.asarray(loss_a, dtype=np.float64).reshape(-1)
     b = np.asarray(loss_b, dtype=np.float64).reshape(-1)
     m = np.asarray(mask, dtype=bool).reshape(-1)
@@ -166,7 +146,6 @@ def compute_ablation_c(
             ablation_root / "residual" / "final" / sym, har_hours, y_true
         )
 
-        # 1. Trading sessions
         sess_arr = np.array([session_label(int(h)) for h in taus])
         by_session = {
             sname.replace("\n", " "): _subgroup_stats(
@@ -175,7 +154,6 @@ def compute_ablation_c(
             for sname in SESSION_ORDER
         }
 
-        # 2. Volatility regimes
         q50, q90 = np.quantile(y_true, [0.50, 0.90])
         by_regime = {
             rname: _subgroup_stats(mask, y_true, y_har, y_full_ens, y_res_ens)
@@ -186,7 +164,6 @@ def compute_ablation_c(
             )
         }
 
-        # 3. Prior-hour signed return R_t (when local processed parquet exists)
         by_prior_return: dict[str, Any] | None = None
         proc_path = processed_root / f"{sym}_hourly.parquet"
         if proc_path.exists():
@@ -236,7 +213,6 @@ def plot_ablation_c(
     reg_keys = ("Calm (<=p50)", "Mid (p50-p90)", "Shock (>p90)")
 
     for col, sym in enumerate(PAIR_ORDER):
-        # Row 0: By trading session
         ax_top = axes[0, col]
         full_s = [report[sym]["by_session"][k]["full_vs_har_pct"] for k in sess_keys]
         res_s = [report[sym]["by_session"][k]["residual_vs_har_pct"] for k in sess_keys]
@@ -256,7 +232,6 @@ def plot_ablation_c(
         ax_top.spines["top"].set_visible(False)
         ax_top.spines["right"].set_visible(False)
 
-        # Row 1: By prior-hour signed return (or volatility regime fallback)
         ax_bot = axes[1, col]
         if has_ret:
             x_b = np.arange(len(ret_keys))

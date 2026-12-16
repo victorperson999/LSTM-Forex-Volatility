@@ -1,11 +1,3 @@
-"""Hourly HAR-D (Heterogeneous Autoregressive with hour-of-day dummies) OLS baseline.
-
-Matches proposal Section 2, Equation (2):
-    y_hat_{t+1} = beta_0 + beta_h * y_t + beta_d * y_bar^{(24)}_t
-                  + beta_w * y_bar^{(120)}_t + beta_m * y_bar^{(504)}_t + delta_{tau(t+1)}
-where hour 0 is absorbed into beta_0 for full rank.
-"""
-
 from __future__ import annotations
 
 import numpy as np
@@ -27,7 +19,7 @@ def build_har_design_matrix(df: pd.DataFrame, end_indices: np.ndarray) -> np.nda
 
     n = len(end_indices)
     intercept = np.ones((n, 1), dtype=np.float64)
-    # 23 hour-of-day dummies for tau in 1..23 (tau == 0 absorbed into intercept)
+    # tau == 0 is absorbed into the intercept
     dummies = np.zeros((n, 23), dtype=np.float64)
     nonzero_mask = taus > 0
     dummies[nonzero_mask, taus[nonzero_mask] - 1] = 1.0

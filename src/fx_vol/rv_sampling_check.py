@@ -1,10 +1,3 @@
-"""Compare HAR-D vs. 5-seed LSTM conclusions under 1-minute and 5-minute realized volatility.
-
-Expects the standard results tree in `results/` (1-minute RV) and a second tree built from
-`preprocess --rv-sampling-minutes 5` in `results/rv5min/` (HAR-D + `eval-seeds` with the same
-tuned configs). Writes `results/rv5min/comparison.json` and prints a summary table.
-"""
-
 from __future__ import annotations
 
 import argparse

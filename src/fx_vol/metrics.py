@@ -1,5 +1,3 @@
-"""Shared volatility forecast evaluation metrics (log-RV MSE and QLIKE)."""
-
 from __future__ import annotations
 
 import numpy as np
@@ -25,12 +23,7 @@ def mse_log_rv(y_true: ArrayLike, y_pred: ArrayLike) -> float:
 
 
 def qlike(y_true: ArrayLike, y_pred: ArrayLike) -> float:
-    """QLIKE loss comparing true variance exp(2*y_true) vs forecast exp(2*y_pred).
-
-    Computes mean(expm1(d) - d) where d = 2 * (y_true - y_pred), which is algebraically
-    identical to mean(sigma^2 / sigma_hat^2 - log(sigma^2 / sigma_hat^2) - 1) while
-    avoiding overflow/underflow and catastrophic cancellation near d = 0.
-    """
+    """QLIKE loss between variances exp(2*y_true) and exp(2*y_pred), in an overflow-safe form."""
     yt, yp = _validate_pair(y_true, y_pred)
     d = 2.0 * (yt - yp)
     if np.any(d > 700.0):

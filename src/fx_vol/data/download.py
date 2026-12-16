@@ -1,16 +1,3 @@
-"""Download Dukascopy 1-minute bid candles into local yearly Parquet files.
-
-Supported sources:
-1. `hf` (default): Verified Dukascopy 1-minute bid candle mirror on Hugging Face:
-   https://huggingface.co/datasets/loppy03/fx-ticks-dukascopy
-   Converts the mirror's NY-close/EU-DST wall-clock timestamps (`Europe/London - 5h`)
-   back to exact true UTC (verified 0.000000 max close error against raw Dukascopy
-   UTC ticks in `Henrik404/dukascopy-ticks` across spring and autumn DST switches).
-2. `dukascopy`: Direct Dukascopy Bank SA `.bi5` daily feed:
-   https://datafeed.dukascopy.com/datafeed/{SYMBOL}/{YYYY}/{MM:02d}/{DD:02d}/BID_candles_min_1.bi5
-   (0-indexed month, `lzma.FORMAT_ALONE`, big-endian `>IIIIIf` with Open, Close, Low, High).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -40,7 +27,7 @@ from fx_vol.config import (
 
 HF_MIRROR_BASE_URL = "https://huggingface.co/datasets/loppy03/fx-ticks-dukascopy/resolve/main"
 RECORD_STRUCT = struct.Struct(">IIIIIf")
-RECORD_SIZE = RECORD_STRUCT.size  # 24 bytes
+RECORD_SIZE = RECORD_STRUCT.size
 RAW_COLUMNS = ["open_time", "open", "high", "low", "close", "volume"]
 
 _thread_local = threading.local()
@@ -129,11 +116,7 @@ def fetch_hf_month_candles(
 
 
 def _months_covering_utc_range(start_date: dt.date, end_date: dt.date) -> list[tuple[int, int]]:
-    """Return all (year, month) files needed to cover [start_date, end_date] in UTC.
-
-    Includes the prior month of start_date because loppy_index_to_true_utc shifts bars
-    strictly forward (+4h/+5h); bars in the following month can never precede end_date 23:59:59 UTC.
-    """
+    """Return the (year, month) files covering the UTC date range, plus the prior month."""
     if end_date < start_date:
         raise ValueError(f"end_date ({end_date}) < start_date ({start_date})")
     start_pad = start_date - dt.timedelta(days=1)
@@ -191,12 +174,7 @@ def build_dukascopy_url(symbol: str, day: dt.date) -> str:
 
 
 def parse_bi5_candles(payload: bytes, day: dt.date, point_scale: float) -> pd.DataFrame:
-    """Decompress and unpack a Dukascopy daily BID_candles_min_1.bi5 payload.
-
-    Returns a DataFrame with columns [open_time, open, high, low, close, volume],
-    float64 prices, and UTC timestamps. Validation/drop accounting is centralized
-    in preprocess.py.
-    """
+    """Decompress a Dukascopy daily `.bi5` candle payload into a DataFrame with UTC timestamps."""
     if not payload:
         return _empty_raw_df()
 

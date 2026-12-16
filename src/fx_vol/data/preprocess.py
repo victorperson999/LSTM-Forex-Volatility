@@ -1,14 +1,3 @@
-"""Preprocess raw 1-minute UTC bid candles into hourly log-RV datasets.
-
-Implements proposal Sections 3.1-3.3 and Section 4 feature definitions:
-- Close-availability timestamps (`open_time + 1 min`, UTC)
-- Exact duplicate removal and strict unique-timestamp assertion
-- OHLC and positivity validation
-- Strict 1-minute log returns (delta_t == 60s, no interpolation/extrapolation)
-- Hour-start UTC bucketing; retain only hours with exactly 60 valid returns and RV > 0
-- Raw unscaled features saved in Parquet; train-only StandardScaler & diagnostics in meta.json
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -60,14 +49,9 @@ def aggregate_minutes_to_hourly(
     *,
     rv_sampling_minutes: int = 1,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Validate 1-minute candles and aggregate into valid hourly log-RV rows.
+    """Validate 1-minute candles and aggregate them into hourly log-RV rows plus diagnostics.
 
-    `rv_sampling_minutes` (a divisor of 60) sets the return interval used for RV: with k > 1,
-    each retained hour's 60 consecutive 1-minute returns are summed into 60 / k clock-aligned
-    k-minute returns before squaring. Hour selection (exactly 60 valid 1-minute returns) is
-    unchanged, so every k keeps the identical set of hours and timestamps.
-
-    Returns (hourly_df, diagnostics) with raw unscaled features and HAR rolling means.
+    `rv_sampling_minutes` (a divisor of 60) sets the RV return interval; kept hours don't change.
     """
     if rv_sampling_minutes < 1 or 60 % rv_sampling_minutes != 0:
         raise ValueError(f"rv_sampling_minutes must divide 60, got {rv_sampling_minutes}")
@@ -86,12 +70,10 @@ def aggregate_minutes_to_hourly(
 
     df = df.sort_values("close_time", kind="mergesort").reset_index(drop=True)
 
-    # Remove identical duplicate rows
     before_dedup = len(df)
     df = df.drop_duplicates().reset_index(drop=True)
     diag["dropped_exact_duplicates"] = int(before_dedup - len(df))
 
-    # Fail loudly on conflicting duplicate timestamps
     dup_ts_mask = df["close_time"].duplicated(keep=False)
     n_conflicting = int(dup_ts_mask.sum())
     diag["conflicting_timestamp_rows"] = n_conflicting
@@ -102,14 +84,12 @@ def aggregate_minutes_to_hourly(
             f"(samples: {sample_ts})"
         )
 
-    # Track zero-volume flat candles for diagnostics before validation
     diag["zero_volume_candles"] = int((df["volume"] == 0).sum())
     is_flat = (
         (df["open"] == df["high"]) & (df["high"] == df["low"]) & (df["low"] == df["close"])
     )
     diag["flat_ohlc_candles"] = int(is_flat.sum())
 
-    # Validate OHLC invariants, finite values, positive prices, non-negative volume
     price_cols = ["open", "high", "low", "close"]
     finite_mask = np.isfinite(df[price_cols].to_numpy(dtype=np.float64)).all(axis=1) & np.isfinite(
         df["volume"].to_numpy(dtype=np.float64)
@@ -131,7 +111,6 @@ def aggregate_minutes_to_hourly(
     df = df.loc[valid_mask].reset_index(drop=True)
     diag["valid_candle_count"] = int(len(df))
 
-    # Compute exact 1-minute log returns (delta_t == 60s)
     dt_sec = df["close_time"].diff().dt.total_seconds()
     log_close = np.log(df["close"].to_numpy(dtype=np.float64))
     log_ret = np.empty_like(log_close)
@@ -190,25 +169,21 @@ def aggregate_minutes_to_hourly(
         str(h): int(c) for h, c in hourly["tau"].value_counts().sort_index().items()
     }
 
-    # Realized volatility & target y = log(RV)
     hourly["rv"] = np.sqrt(hourly["rv_sq"].to_numpy(dtype=np.float64))
     hourly["y"] = np.log(hourly["rv"].to_numpy(dtype=np.float64))
 
-    # Cyclical hour-of-day encoding
     angles = 2.0 * np.pi * hourly["tau"].to_numpy(dtype=np.float64) / 24.0
     hourly["hour_sin"] = np.sin(angles)
     hourly["hour_cos"] = np.cos(angles)
 
-    # HAR rolling averages over valid trading-hour observations (inclusive of current hour t)
     for lag in HAR_LAGS:
         hourly[f"y_bar_{lag}"] = hourly["y"].rolling(window=lag, min_periods=lag).mean()
 
-    # Next valid trading-hour target columns (final row has no t+1 -> NaT / NA / None)
     hourly["target_hour"] = hourly["hour_start"].shift(-1)
     hourly["target_y"] = hourly["y"].shift(-1)
     hourly["target_tau"] = hourly["tau"].shift(-1).astype("Int64")
 
-    # Chronological split determined by target_hour year (no future leakage)
+    # Split by the target's year, not the feature row's
     target_years = hourly["target_hour"].dt.year
     splits = pd.Series(pd.NA, index=hourly.index, dtype="object")
     splits.loc[(target_years >= TRAIN_START_YEAR) & (target_years <= TRAIN_END_YEAR)] = "train"
@@ -220,11 +195,7 @@ def aggregate_minutes_to_hourly(
 
 
 def fit_train_scaler(hourly_df: pd.DataFrame) -> dict[str, dict[str, float]]:
-    """Fit StandardScaler (mean, std with ddof=0) strictly on valid non-NaN training rows.
-
-    Uses rows where `TRAIN_START_YEAR <= hour_start.year <= TRAIN_END_YEAR` and all 5 scaled
-    features are non-NaN, guaranteeing zero validation/test information enters scaling stats.
-    """
+    """Fit per-feature mean and std (ddof=0) on non-NaN training-year rows only."""
     years = hourly_df["hour_start"].dt.year
     train_feat_mask = (
         (years >= TRAIN_START_YEAR)

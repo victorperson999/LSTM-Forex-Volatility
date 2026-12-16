@@ -167,6 +167,7 @@ The reason why the dataset is split in this orientation (instead of, for example
 
 
 \section{Model Architecture}
+\label{sec:architecture}
 
 We will train a separate, compact LSTM~\citep{hochreiter1997} for each currency pair. Rather than predicting log RV directly, the LSTM will predict the error of the HAR-D baseline by first having a linear model capture the persistence and hour-of-day pattern of volatility, then having the LSTM learn the remaining nonlinear structure (Figure~\ref{fig:architecture}).
 
@@ -221,16 +222,23 @@ HAR-D will be fit once by ordinary least squares on the training set and then fr
 \paragraph{Training.} We will train the LSTM to minimize the mean squared error between its output and the standardized HAR-D residual $y_{t+1} - \hat{y}^{\mathrm{HAR}}_{t+1}$, using Adam with a batch size of 256, gradients clipped to a norm of 1, and at most 50 epochs with early stopping after 5 epochs without improvement in validation MSE. We will tune each pair with a random search of 20 configurations from Table~\ref{tab:hyperparameters}, selected by validation MSE of an LSTM that predicts log RV directly, and reuse the selected configuration for the residual model. We will then retrain the best configuration with 5 random seeds and report the mean and standard deviation of its test results, on the same test hours as HAR-D.
 
 \section{Results}
-\paragraph{Setup and main comparison.}
-All models are evaluated on identical locked 2025 test hours ($n = 5{,}707$ for EUR/USD, $5{,}825$ for USD/CAD, and $5{,}848$ for USD/JPY). We report log-RV MSE (matching training), QLIKE on $\hat{\sigma}^2 = \exp(2\hat{y})$ (robust to noisy volatility proxies~\citep{patton2011} and stricter on underestimates~\citep{wang2024}), and log-RV $R^2$, with 24-lag Bartlett HAC Diebold-Mariano (DM) tests on 5-seed ensembles against HAR-D. From the 20-trial validation search, all pairs chose hidden size $32$ and learning rate $10^{-3}$: EUR/USD selected $N = 48$, $2$ layers, dropout $0.1$ ($13{,}729$ LSTM parameters), while USD/CAD ($N = 24$) and USD/JPY ($N = 12$) selected $1$ layer and dropout $0.0$ ($5{,}281$ parameters each).
+\paragraph{Models and evaluation.}
+We compare HAR-D with three LSTM variants: the \emph{Residual LSTM} of Section~\ref{sec:architecture}, which corrects HAR-D's forecast; a \emph{Direct LSTM}, which predicts log RV itself from the same inputs; and a \emph{No-HAR LSTM}, a Direct LSTM without the HAR averages. All models are evaluated on the same 2025 test hours ($n = 5{,}707$, $5{,}825$, and $5{,}848$ for EUR/USD, USD/CAD, and USD/JPY). For each LSTM we report the mean and standard deviation over 5 seeds and an \emph{ensemble} that averages the 5 seeds' forecasts. The Diebold--Mariano (DM) test~\citep{diebold1995} checks whether an ensemble's hourly losses differ significantly from HAR-D's, allowing errors to be correlated over 24 hours. Validation chose hidden size 32 and learning rate $10^{-3}$ for every pair, with $N = 48$, 2 layers, and dropout 0.1 for EUR/USD (13,729 parameters), and 1 layer without dropout for USD/CAD ($N = 24$) and USD/JPY ($N = 12$; 5,281 parameters).
 
-Table~\ref{tab:main_results} shows that the Residual LSTM beats HAR-D on log-RV MSE on all three pairs and all 5/5 seeds ($-2.50\%$ EUR/USD, $-2.88\%$ USD/CAD, $-3.18\%$ USD/JPY; ensemble DM $p \leq 3.7\times 10^{-5}$) while also achieving the lowest 2024 validation MSE on every pair. On naive QLIKE, it beats HAR-D on 5/5 seeds for USD/CAD ($-3.49\%$, $p = 0.032$) and USD/JPY ($-2.41\%$, $p = 0.0044$), and ties on EUR/USD ($p = 0.68$). In contrast, the Direct LSTM beats HAR-D on EUR/USD ($-1.81\%$ MSE) but ties or trails on USD/CAD and USD/JPY ($p \geq 0.86$), and dropping the HAR averages (No-HAR LSTM) worsens MSE relative to Direct LSTM on every pair (DM $p < 0.03$).
+\paragraph{Main comparison.}
+As Table~\ref{tab:main_results} shows, the Residual LSTM beats HAR-D on test MSE for all three pairs and all 5 seeds ($-2.5\%$, $-2.9\%$, and $-3.2\%$; DM $p < 10^{-4}$) and has the lowest validation MSE on every pair. On QLIKE it beats HAR-D on USD/CAD ($-3.5\%$, $p = 0.03$) and USD/JPY ($-2.4\%$, $p = 0.004$) and ties on EUR/USD. The Direct LSTM beats HAR-D only on EUR/USD ($-1.8\%$ MSE), and removing the HAR averages makes it worse on every pair (DM $p < 0.03$).
 
-\paragraph{Subgroups, QLIKE bias correction, and 5-minute RV.}
-Figure~\ref{fig:ablation_c} decomposes ensemble MSE changes versus HAR-D by UTC trading session and prior-hour signed return $R_t$ (using zero-masked chronological HAC DM tests). The Direct LSTM loses in quiet Asian and Rollover hours ($+1.8\%$ to $+6.0\%$), whereas the Residual LSTM beats HAR-D in all 15 session cells and all 9 return buckets, with the largest gains after sharp moves (up to $-6.9\%$ on USD/JPY drops, $p = 0.0049$). Because MSE on log RV underestimates $\mathbb{E}[\mathrm{RV}^2]$ under naive $\exp(2\hat{y})$, Figure~\ref{fig:qlike_bias} applies strictly train-only Gaussian ($\exp(2\,\mathrm{MSE}_{\mathrm{train}})$) and Duan smearing~\citep{duan1983} ($\mathrm{mean}_{\mathrm{train}}(\exp(2(y_{\mathrm{train}} - \hat{y}_{\mathrm{train}})))$) scale factors that leave MSE unchanged. Exact Duan smearing ($1.23\times$--$1.35\times$) cuts test QLIKE by 11.8\%--13.6\% on every model and pair (all DM $p < 6\times 10^{-4}$), with Residual LSTM + Duan smearing beating HAR-D + Duan smearing on all three pairs (USD/CAD $p = 0.014$). Finally, recomputing hourly RV from 12 5-minute returns~\citep{liu2015} raises baseline MSE across pairs but preserves the Direct LSTM ranking: it still wins on EUR/USD ($-1.82\%$ MSE, $p = 0.0074$), trails on USD/CAD ($+0.70\%$, $p = 0.52$), and slightly edges HAR-D on USD/JPY MSE ($-0.79\%$, $p = 0.080$) while trailing on QLIKE ($+1.24\%$).
+\paragraph{Advantages.}
+Figure~\ref{fig:ablation_c} splits each ensemble's change in MSE by UTC trading session and by the previous hour's return $R_t$, in which the Rollover session (20--23 UTC) spans the New York close. The Direct LSTM is worse than HAR-D in the Asian session for every pair and in the Rollover session for USD/CAD and USD/JPY ($+1.8\%$ to $+6.0\%$). The Residual LSTM is better in every session and return group for all three pairs, with largest gains in the Asian session (up to $-7.4\%$) and after large moves (up to $-6.9\%$).
+
+\paragraph{Correcting the variance forecast.}
+QLIKE is computed on $\hat{\sigma}^2 = \exp(2\hat{y})$, which is biased low because a model trained with MSE predicts the average log RV (Jensen's inequality). A constant scale factor estimated on the training set removes this bias without changing log-RV MSE. Figure~\ref{fig:qlike_bias} compares a Gaussian factor, $\exp(2\,\mathrm{MSE}_{\mathrm{train}})$, with Duan smearing~\citep{duan1983}, the training mean of $\exp(2(y - \hat{y}))$. Duan smearing (factors of 1.23 to 1.35) lowers test QLIKE by 11.8\% to 13.6\% for every model and pair (DM $p < 10^{-3}$), and the corrected Residual LSTM still beats corrected HAR-D on all three pairs (significantly on USD/CAD, $p = 0.014$).
+
+\paragraph{5-minute RV check.}
+With RV computed from twelve 5-minute returns~\citep{liu2015}, every model's MSE rises, but the Direct LSTM still beats HAR-D on EUR/USD ($-1.8\%$, $p = 0.007$), trails on USD/CAD, and ties on USD/JPY.
 
 \begin{table}[H]
-  \caption{Validation (2024) and test (2025) performance for HAR-D, Residual LSTM, Direct LSTM (no HAR-D base), and No-HAR LSTM (no HAR average inputs). Neural rows report 5-seed mean $\pm$ std, 5-seed ensemble MSE (DM $p$-value vs.\ HAR-D), naive QLIKE, and mean $R^2$; bold marks the best value per metric and pair.}
+  \caption{Validation (2024) and test (2025) results. LSTM rows show the 5-seed mean $\pm$ std and the ensemble MSE with its DM $p$-value against HAR-D; bold marks the best value per metric and pair.}
   \label{tab:main_results}
   \centering
   \renewcommand{\arraystretch}{0.92}
@@ -260,15 +268,17 @@ Figure~\ref{fig:ablation_c} decomposes ensemble MSE changes versus HAR-D by UTC 
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.70\textwidth]{ablation_c_regime_leverage.png}
-  \caption{2025 test MSE change vs.\ HAR-D (negative is better) for 5-seed Direct LSTM (blue) and Residual LSTM (teal) ensembles across five UTC sessions (top) and three prior-return $R_t$ buckets (bottom). Direct LSTM loses in quiet Asian/Rollover hours, while Residual LSTM beats HAR-D in all 15 session cells and all 9 return buckets.}
+  \includegraphics[width=1\textwidth]{ablation_c_regime_leverage.png}
+  \caption{Change in 2025 test MSE relative to HAR-D (negative is better) for the Direct LSTM (blue) and Residual LSTM (teal) ensembles, by UTC trading session (top row) and by the previous hour's return $R_t$ (bottom row), for each pair.}
   \label{fig:ablation_c}
 \end{figure}
 
+\newpage
+
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.75\textwidth]{qlike_bias_correction.png}
-  \caption{2025 test QLIKE (lower is better) for HAR-D, 5-seed Direct LSTM, and 5-seed Residual LSTM under naive $\exp(2\hat{y})$ (gray), train-only Gaussian correction (blue), and exact Duan smearing (teal). Duan smearing cuts QLIKE by 11.8\%--13.6\% across all models, with Residual LSTM plus Duan beating HAR-D plus Duan on every pair.}
+  \includegraphics[width=1\textwidth]{qlike_bias_correction.png}
+  \caption{2025 test QLIKE (lower is better) for each model and pair, using the uncorrected forecast $\exp(2\hat{y})$ (gray), the Gaussian correction (blue), and Duan smearing (teal).}
   \label{fig:qlike_bias}
 \end{figure}
 

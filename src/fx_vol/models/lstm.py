@@ -1,11 +1,3 @@
-"""Compact LSTM for hourly FX log realized volatility forecasting.
-
-Matches proposal Section 4, Equations (7)-(8):
-    (h_i, c_i) = LSTM(x_i, h_{i-1}, c_{i-1}),  i = t - N + 1 .. t
-    y_hat_{t+1} = w^T Dropout(h_t) + b
-Dropout is applied strictly to the final hidden state h_t (no activation on output).
-"""
-
 from __future__ import annotations
 
 import torch
@@ -40,7 +32,7 @@ class VolatilityLSTM(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Compute next-hour standardized log-RV prediction from (B, N, input_size)."""
         _, (h_n, _) = self.lstm(x)
-        h_last = h_n[-1]  # Final layer hidden state at timestep t: shape (B, hidden_size)
+        h_last = h_n[-1]  # last layer
         out = self.head(self.dropout(h_last))
         return out.squeeze(-1)
 

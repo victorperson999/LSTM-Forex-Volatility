@@ -1,10 +1,3 @@
-"""Read-only subgroup analysis, Diebold-Mariano tests, case studies, and architecture diagram.
-
-Reads committed outputs in results/har/ and results/final/ (and local data/processed/ when
-available for prior-hour returns and case-study context windows). Never modifies results/har/,
-results/search/, or results/final/.
-"""
-
 from __future__ import annotations
 
 import json
@@ -357,11 +350,7 @@ def plot_test_case_studies(
     processed_root: Path = DATA_PROCESSED_DIR,
     out_path: Path = FIGURES_DIR / "test_case_studies.png",
 ) -> Path:
-    """Plot 1 successful and 1 unsuccessful 2025 test-set example with preceding context.
-
-    Uses local data/processed/{symbol}_hourly.parquet when available, and falls back to
-    committed results/har/{symbol}_test_preds.parquet on a fresh clone without data/.
-    """
+    """Plot one successful and one unsuccessful 2025 test example with preceding context."""
     proc_path = processed_root / f"{symbol}_hourly.parquet"
     if proc_path.exists():
         df = pd.read_parquet(proc_path, columns=["hour_start", "y"])
@@ -628,7 +617,6 @@ def plot_model_architecture(
     )
     draw_arrow(7.24, mid_y, 7.61, mid_y)
 
-    # All 7 hourly input features explicitly listed
     feat_detail = (
         r"7 Hourly Inputs $\mathbf{x}_i \in \mathbb{R}^7$:" + "\n"
         r"1. $y_i$ (log RV)*" + "\n"
@@ -674,7 +662,6 @@ def plot_model_architecture(
     draw_arrow(5.80, 2.30, 5.20, 3.21, color="#0f766e")
     draw_arrow(8.47, 2.30, 8.47, 3.21, color="#0f766e")
 
-    # Output head pipeline on the right
     head_x = 10.25
     head_w = 3.25
     draw_arrow(9.34, mid_y, head_x - 0.04, mid_y, label=r"$h_t \in \mathbb{R}^{32}$", ly=0.28)
@@ -714,7 +701,6 @@ def plot_model_architecture(
         fontsize=8.3,
     )
 
-    # Full-width clean 2-line footer bar (fits cleanly inside border)
     footer = (
         "*Features 1-5 and target standardized using 2016-2023 training statistics only.\n"
         "Trainable parameters (hidden = 32): 1-layer LSTM = 5,281 (USD/CAD, USD/JPY);  "

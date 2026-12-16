@@ -236,6 +236,9 @@ INPUT .\architecture.png
 INPUT .\architecture.png
 INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\times\ptmr8t.vf
 INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmr8r.tfm
+INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmri8t.tfm
+INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\times\ptmri8t.vf
+INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmri8r.tfm
 INPUT .\ablation_c_regime_leverage.png
 INPUT .\ablation_c_regime_leverage.png
 INPUT .\ablation_c_regime_leverage.png
@@ -253,9 +256,6 @@ INPUT .\qlike_bias_correction.png
 INPUT .\final_report.bbl
 INPUT .\final_report.bbl
 INPUT final_report.bbl
-INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmri8t.tfm
-INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\vf\adobe\times\ptmri8t.vf
-INPUT C:\Users\bacon\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmri8r.tfm
 INPUT final_report.aux
 INPUT .\final_report.out
 INPUT .\final_report.out

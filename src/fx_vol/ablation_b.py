@@ -1,22 +1,3 @@
-"""Ablation B: Jensen's Inequality / QLIKE Variance-Bias Correction.
-
-Training with MSE on log RV estimates E[log RV]. Naive exponentiation sigma_hat^2 = exp(2 * y_hat)
-systematically underestimates E[RV^2] = exp(2 * y_hat) * E[exp(2 * eps)] by Jensen's inequality.
-Because QLIKE penalizes underestimation more heavily than overestimation, a train-only scale
-variance correction improves QLIKE on variance forecasts without changing log-RV MSE rankings.
-
-Compares three variance-scale estimators across HAR-D, Full LSTM (5 seeds), and Residual LSTM
-(5 seeds) on identical 2025 test timestamps:
-1. `naive`:         sigma_hat^2 = exp(2 * y_hat)
-2. `gaussian`:      sigma_hat^2 = exp(2 * y_hat + 2 * Var_train(y - y_hat))
-                    (and also reports `gaussian_saved` from saved epoch train_mse, zero retraining)
-3. `duan_smearing`: sigma_hat^2 = c_hat * exp(2 * y_hat),
-                    where c_hat = mean_{train}(exp(2 * (y_train - y_hat_train))) (Duan 1983)
-
-Outputs go to `results_ablation/qlike_bias/` and `figures/qlike_bias_correction.png`.
-Never modifies committed `results/har/`, `results/search/`, or `results/final/`.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -56,12 +37,7 @@ def _write_json_atomic(payload: dict[str, Any], path: Path) -> None:
 
 
 def compute_bias_shifts_from_residuals(train_residuals: np.ndarray) -> dict[str, float]:
-    """Compute log-RV additive shifts delta such that exp(2*(y_hat + delta)) = c * exp(2*y_hat).
-
-    For eps = y_train - y_hat_train:
-      - Gaussian variance factor: exp(2 * mse_train) -> log-RV shift = mse_train
-      - Duan smearing factor:     mean(exp(2 * eps)) -> log-RV shift = 0.5 * log(c_duan)
-    """
+    """Return the Gaussian and Duan variance factors and their equivalent log-RV shifts."""
     eps = np.asarray(train_residuals, dtype=np.float64).reshape(-1)
     if eps.size == 0 or not np.all(np.isfinite(eps)):
         raise ValueError("train_residuals must be non-empty and finite.")
@@ -75,7 +51,7 @@ def compute_bias_shifts_from_residuals(train_residuals: np.ndarray) -> dict[str,
     if 2.0 * train_mse > 700.0:
         raise ValueError("Overflow in Gaussian variance factor: 2 * train_mse > 700.")
 
-    # Exact Gaussian E[exp(2*eps)] = exp(2*mu + 2*var); centered Gaussian uses 2*mse
+    # For centered Gaussian eps, E[exp(2*eps)] = exp(2*var) with var = train MSE
     c_gauss = float(math.exp(2.0 * train_mse))
     shift_gauss = train_mse
 
@@ -108,12 +84,9 @@ def _collect_seed_train_residuals(
     out_root: Path = QLIKE_BIAS_DIR,
     device: torch.device | None = None,
 ) -> tuple[dict[int, dict[str, Any]], dict[str, float]]:
-    """Obtain per-seed and exact ensemble train-set residuals for `full` or `residual` LSTM.
+    """Return per-seed and ensemble train residuals for the `full` or `residual` LSTM.
 
-    Verifies that every committed `seed_{s}_test_preds.parquet` shares exact `target_hour` and
-    `y_true` with `har_hours` / `y_test`, and that retrained test predictions agree closely
-    with the committed predictions (allowing minor cross-CPU float32 BLAS drift across deep
-    multi-epoch trajectories while failing loudly on mismatched configs/data).
+    Retrains each seed and checks its test predictions against the committed ones.
     """
     cache_dir = out_root / "train_stats" / model_kind / symbol
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -130,7 +103,7 @@ def _collect_seed_train_residuals(
         else ablation_root / "residual" / "final" / symbol
     )
 
-    # Compute input fingerprint so stale cache never bypasses fidelity check if parquets/data change
+    # Fingerprint the inputs so a stale cache can't skip the fidelity check
     hasher = hashlib.sha256()
     hasher.update(base_data.y_raw[base_data.train_end_indices + 1].tobytes())
     for seed in seeds:
@@ -181,7 +154,6 @@ def _collect_seed_train_residuals(
             train_preds = train_preds + har_next[train_idx + 1]
             test_preds = test_preds + har_next[test_idx + 1]
 
-        # Alignment & fidelity check against committed test predictions
         committed_df = pd.read_parquet(saved_final_dir / f"seed_{seed}_test_preds.parquet")
         if not pd.DatetimeIndex(committed_df["target_hour"]).equals(har_hours):
             raise ValueError(f"{saved_final_dir} seed {seed} timestamp mismatch vs HAR-D.")
@@ -275,7 +247,6 @@ def run_pair_ablation_b(
     """Compute Naive, Gaussian, and Exact Duan Smearing QLIKE for one pair across all 3 models."""
     base_data = load_prepared_pair(symbol, processed_root=processed_root)
 
-    # 1. HAR-D exact train residuals + strict alignment against committed HAR-D test predictions
     har = HARDModel().fit(base_data.df, base_data.train_end_indices)
     y_train_true = base_data.y_raw[base_data.train_end_indices + 1]
     har_train_preds = har.predict(base_data.df, base_data.train_end_indices)
@@ -324,7 +295,6 @@ def run_pair_ablation_b(
         },
     }
 
-    # 2. Full LSTM and Residual LSTM (5 seeds + 5-seed ensemble with exact ensemble train shifts)
     for model_kind in ("full", "residual"):
         seed_records, ens_factors = _collect_seed_train_residuals(
             symbol,

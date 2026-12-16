@@ -8,7 +8,7 @@
 
 ## Introduction
 
-We build a compact **Residual Long Short-Term Memory (Residual LSTM)** neural network to forecast next-hour **log realized volatility** ($\log \text{RV}$) for three major foreign exchange (FX) currency pairs: **EUR/USD**, **USD/CAD**, and **USD/JPY**. While predicting exchange-rate direction is notoriously difficult, realized volatility clusters strongly over time and follows pronounced intraday trading-session cycles. Our primary model anchors on an hourly **Heterogeneous Autoregressive model with hour-of-day dummies (HAR-D)** and trains a compact per-pair LSTM to predict nonlinear residual corrections on top of the frozen linear baseline ($\hat{y}_{t+1} = \hat{y}^{\text{HAR}}_{t+1} + \hat{r}_{t+1}$). We also benchmark against a standalone Direct LSTM, a No-HAR feature ablation, train-only variance-scale bias corrections for QLIKE loss, and a 5-minute RV robustness check on identical chronological splits.
+We build a compact **Residual Long Short-Term Memory (Residual LSTM)** neural network to forecast next-hour **log realized volatility** ($`\log \text{RV}`$) for three major foreign exchange (FX) currency pairs: **EUR/USD**, **USD/CAD**, and **USD/JPY**. While predicting exchange-rate direction is notoriously difficult, realized volatility clusters strongly over time and follows pronounced intraday trading-session cycles. Our primary model anchors on an hourly **Heterogeneous Autoregressive model with hour-of-day dummies (HAR-D)** and trains a compact per-pair LSTM to predict nonlinear residual corrections on top of the frozen linear baseline ($`\hat{y}_{t+1} = \hat{y}^{\text{HAR}}_{t+1} + \hat{r}_{t+1}`$). We also benchmark against a standalone Direct LSTM, a No-HAR feature ablation, train-only variance-scale bias corrections for QLIKE loss, and a 5-minute RV robustness check on identical chronological splits.
 
 ---
 
@@ -16,16 +16,16 @@ We build a compact **Residual Long Short-Term Memory (Residual LSTM)** neural ne
 
 ### Architecture & Forward Pass
 
-![Compact LSTM architecture diagram showing zero initial state, N unrolled hourly steps each taking all 7 input features (log RV, 24h/120h/504h HAR averages, hourly signed log return, and sin/cos hour of day), dropout on the final hidden state h_t, a linear projection from 32 units to 1 scalar with no activation, and train-only unstandardization.](figures/model_architecture.png)
+![Residual LSTM architecture diagram showing N unrolled LSTM steps each receiving 7 hourly input features (log RV, 24h/120h/504h HAR averages, hourly signed log return, and sin/cos hour of day), dropout and a linear head mapping the final hidden state to a predicted residual r_hat_{t+1}, and a parallel frozen linear HAR-D branch taking HAR averages and hour-of-day dummies whose forecast y_hat_{t+1}^HAR is summed with the predicted residual to produce the next-hour log RV forecast y_hat_{t+1}.](figures/residual_model_architecture.png)
 
-*Figure 1: Forward pass of our compact sequence-to-one LSTM encoder (`src/fx_vol/models/lstm.py`). In the final Residual LSTM (`src/fx_vol/ablation.py`), the unstandardized LSTM output predicts the residual $\hat{r}_{t+1} = y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}$, which is added to the frozen HAR-D prediction to produce $\hat{y}_{t+1} = \hat{y}^{\text{HAR}}_{t+1} + \hat{r}_{t+1}$.*
+*Figure 1: Forward pass of our final Residual LSTM (`src/fx_vol/models/lstm.py`, `src/fx_vol/ablation.py`). The unstandardized LSTM output predicts the residual* $`\hat{r}_{t+1} = y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}`$*, which is added to the frozen HAR-D prediction to produce* $`\hat{y}_{t+1} = \hat{y}^{\text{HAR}}_{t+1} + \hat{r}_{t+1}`$*.*
 
-The forward pass computes $\hat{y}_{t+1}$ in five steps:
-1. **Linear HAR-D baseline (frozen):** Compute the 28-parameter OLS forecast $\hat{y}^{\text{HAR}}_{t+1} = \beta_0 + \beta_h y_t + \beta_d \bar{y}_t^{(24)} + \beta_w \bar{y}_t^{(120)} + \beta_m \bar{y}_t^{(504)} + \delta_{\tau(t+1)}$ fit once on the 2016–2023 training split.
-2. **Input window (`N x 7`):** Slice the preceding $N$ valid trading hours (`N = 48` for EUR/USD, `24` for USD/CAD, `12` for USD/JPY), with the first five features ($y_i$, $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, $\bar{y}_i^{(504)}$, $R_i$) standardized using training-split statistics and cyclical clock encodings ($\sin$, $\cos$ of $2\pi\tau(i)/24$) kept in `[-1, 1]`.
-3. **Recurrent encoding:** Starting from zero hidden and cell states $(h_0, c_0) = (0, 0)$, the LSTM processes the window sequentially (`1` layer for USD/CAD and USD/JPY; `2` stacked layers for EUR/USD, hidden size `32`) and outputs the top layer's final hidden state $h_t \in \mathbb{R}^{32}$.
-4. **Dropout & linear head:** Apply `Dropout(p)` to $h_t$ (`p = 0.1` for EUR/USD; `p = 0.0` for USD/CAD and USD/JPY; disabled at evaluation) and project linearly via $\mathbf{w}^\top \mathrm{Dropout}(h_t) + b$ with no output activation because residuals and $\log \text{RV}$ are unconstrained real values.
-5. **Unstandardize & add residual:** Unstandardize the predicted residual back to $\log \text{RV}$ units using training-split residual statistics and add it to the frozen baseline: $\hat{y}_{t+1} = \hat{y}^{\text{HAR}}_{t+1} + \hat{r}_{t+1}$.
+The forward pass computes $`\hat{y}_{t+1}`$ in five steps:
+1. **Linear HAR-D baseline (frozen):** Compute the 28-parameter OLS forecast $`\hat{y}^{\text{HAR}}_{t+1} = \beta_0 + \beta_h y_t + \beta_d \bar{y}_t^{(24)} + \beta_w \bar{y}_t^{(120)} + \beta_m \bar{y}_t^{(504)} + \delta_{\tau(t+1)}`$ fit once on the 2016–2023 training split.
+2. **Input window (`N x 7`):** Slice the preceding $`N`$ valid trading hours (`N = 48` for EUR/USD, `24` for USD/CAD, `12` for USD/JPY), with the first five features ($`y_i`$, $`\bar{y}_i^{(24)}`$, $`\bar{y}_i^{(120)}`$, $`\bar{y}_i^{(504)}`$, $`R_i`$) standardized using training-split statistics and cyclical clock encodings ($`\sin`$, $`\cos`$ of $`2\pi\tau(i)/24`$) kept in `[-1, 1]`.
+3. **Recurrent encoding:** Starting from zero hidden and cell states $`(h_0, c_0) = (0, 0)`$, the LSTM processes the window sequentially (`1` layer for USD/CAD and USD/JPY; `2` stacked layers for EUR/USD, hidden size `32`) and outputs the top layer's final hidden state $`h_t \in \mathbb{R}^{32}`$.
+4. **Dropout & linear head:** Apply `Dropout(p)` to $`h_t`$ (`p = 0.1` for EUR/USD; `p = 0.0` for USD/CAD and USD/JPY; disabled at evaluation) and project linearly via $`\mathbf{w}^\top \mathrm{Dropout}(h_t) + b`$ with no output activation because residuals and $`\log \text{RV}`$ are unconstrained real values.
+5. **Unstandardize & add residual:** Unstandardize the predicted residual back to $`\log \text{RV}`$ units using training-split residual statistics and add it to the frozen baseline: $`\hat{y}_{t+1} = \hat{y}^{\text{HAR}}_{t+1} + \hat{r}_{t+1}`$.
 
 ### Parameter Count
 
@@ -35,7 +35,7 @@ All trainable neural parameters come from the four LSTM gates (input, forget, ce
 |---|---|---|---:|---:|---:|
 | **1-layer Residual LSTM (`h=32`)** | USD/CAD, USD/JPY | LSTM layer 0: $4 \times (32 \times 7 + 32 \times 32 + 2 \times 32) = 5{,}248$<br>Linear head (`32 -> 1`): $32 + 1 = 33$ | **5,281** | 28 | **5,309** |
 | **2-layer Residual LSTM (`h=32`)** | EUR/USD | LSTM layer 0: $5{,}248$<br>LSTM layer 1: $4 \times (32 \times 32 + 32 \times 32 + 2 \times 32) = 8{,}448$<br>Linear head (`32 -> 1`): $33$ | **13,729** | 28 | **13,757** |
-| **HAR-D OLS Baseline** | All 3 pairs | Intercept ($1$) + 4 HAR lags ($y_t, \bar{y}^{(24)}, \bar{y}^{(120)}, \bar{y}^{(504)}$) + 23 hour-of-day dummies | — | 28 | **28** |
+| **HAR-D OLS Baseline** | All 3 pairs | Intercept ($`1`$) + 4 HAR lags ($`y_t, \bar{y}^{(24)}, \bar{y}^{(120)}, \bar{y}^{(504)}`$) + 23 hour-of-day dummies | — | 28 | **28** |
 
 ### Two Actual Test-Set Examples (One Successful, One Unsuccessful)
 
@@ -67,8 +67,8 @@ Across all 11.0M bars, preprocessing recorded `0` invalid OHLC candles, `0` conf
 ### Data Transformations
 
 1. **UTC close-availability alignment:** Shift each 1-minute candle open timestamp forward by 1 minute to its close-availability time, sort chronologically in UTC, drop exact duplicates, and verify strictly positive OHLC prices.
-2. **Realized volatility target:** Compute 1-minute log returns $r_m = \log P_m - \log P_{m-1}$ strictly where $\Delta t = 60\text{s}$ (no price interpolation across gaps or closures). Retain only complete hours with **exactly 60 valid returns** and $\mathrm{RV}_h = \sqrt{\sum r_m^2} > 0$, setting $y_h = \log \mathrm{RV}_h$.
-3. **Feature engineering (`7` features per hour):** $y_i$, rolling valid-hour HAR averages over `24h` (1 day), `120h` (5 trading days), and `504h` (21 trading days), hourly signed log return $R_i = \sum r_m$, and cyclical hour-of-day encodings $\sin(2\pi\tau_i/24), \cos(2\pi\tau_i/24)$.
+2. **Realized volatility target:** Compute 1-minute log returns $`r_m = \log P_m - \log P_{m-1}`$ strictly where $`\Delta t = 60\text{s}`$ (no price interpolation across gaps or closures). Retain only complete hours with **exactly 60 valid returns** and $`\mathrm{RV}_h = \sqrt{\sum r_m^2} > 0`$, setting $`y_h = \log \mathrm{RV}_h`$.
+3. **Feature engineering (`7` features per hour):** $`y_i`$, rolling valid-hour HAR averages over `24h` (1 day), `120h` (5 trading days), and `504h` (21 trading days), hourly signed log return $`R_i = \sum r_m`$, and cyclical hour-of-day encodings $`\sin(2\pi\tau_i/24)`$, $`\cos(2\pi\tau_i/24)`$.
 4. **Train-only standardization (no augmentation):** Fit mean and standard deviation strictly on non-NaN `2016–2023` training rows (and separately on training residuals for the Residual LSTM). No data augmentation is applied because injecting synthetic noise or distorting timestamps would corrupt realized variance.
 
 ### Train / Validation / Test Split
@@ -90,7 +90,7 @@ Because the 504-hour monthly HAR average requires 503 warm-up hours and the long
 
 *Figure 3: Five-seed training and 2024 validation MSE trajectories (`results/final/{PAIR}/seed_*.json`). Loss drops rapidly in the first 10 epochs and converges tightly across seeds before early stopping restores the best validation-MSE checkpoint.*
 
-All LSTMs are trained with Adam, MSE loss on standardized targets, batch size `256` (shuffling self-contained lookback windows strictly within the training split), gradient clipping at norm `1.0`, and up to `50` epochs with early stopping after `5` epochs without validation-MSE improvement. For the Residual LSTM (`results_ablation/residual/`), the same training loop minimizes MSE on standardized HAR-D residuals $y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}$, achieving lower 2024 validation MSE than both HAR-D and the Direct LSTM on all three pairs.
+All LSTMs are trained with Adam, MSE loss on standardized targets, batch size `256` (shuffling self-contained lookback windows strictly within the training split), gradient clipping at norm `1.0`, and up to `50` epochs with early stopping after `5` epochs without validation-MSE improvement. For the Residual LSTM (`results_ablation/residual/`), the same training loop minimizes MSE on standardized HAR-D residuals $`y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}`$, achieving lower 2024 validation MSE than both HAR-D and the Direct LSTM on all three pairs.
 
 ### Hyperparameter Tuning
 
@@ -113,8 +113,12 @@ Each chosen configuration was retrained across **5 random seeds (`0..4`)** to re
 
 All models are evaluated on identical 2025 test hours using three complementary metrics:
 1. **MSE on $\log \text{RV}$:** Symmetric squared error directly matching the training objective.
-2. **QLIKE (Quasi-Likelihood) loss** on variance forecasts $\hat{\sigma}_t^2 = \exp(2\hat{y}_t)$:
-   $$\text{QLIKE} = \frac{1}{T}\sum_{t=1}^{T}\left(\frac{\sigma_t^2}{\hat{\sigma}_t^2} - \log\frac{\sigma_t^2}{\hat{\sigma}_t^2} - 1\right)$$
+2. **QLIKE (Quasi-Likelihood) loss** on variance forecasts $`\hat{\sigma}_t^2 = \exp(2\hat{y}_t)`$:
+
+```math
+\text{QLIKE} = \frac{1}{T}\sum_{t=1}^{T}\left(\frac{\sigma_t^2}{\hat{\sigma}_t^2} - \log\frac{\sigma_t^2}{\hat{\sigma}_t^2} - 1\right)
+```
+
    QLIKE is robust to noisy realized volatility proxies and penalizes **underestimating** volatility more heavily than overestimating it, reflecting risk-management costs.
 3. **Out-of-sample $R^2$ on $\log \text{RV}$:** Measures fraction of log-volatility variance explained.
 
@@ -154,7 +158,7 @@ Statistical significance of 5-seed ensemble differences against HAR-D is tested 
 
 *Figure 6: Train-only variance-scale bias correction on 2025 test QLIKE (`results_ablation/qlike_bias/summary.json`).*
 
-- Because MSE on $\log \text{RV}$ estimates $\mathbb{E}[\log \text{RV}]$, naive $\exp(2\hat{y})$ systematically underestimates $\mathbb{E}[\text{RV}^2]$ by Jensen's inequality. Applying strictly train-only **Duan smearing** ($\hat{c}_{\text{Duan}} \approx 1.23\times\text{–}1.35\times$, consistently exceeding Gaussian $\exp(2\,\text{MSE}_{\text{train}}) \approx 1.16\times\text{–}1.20\times$ due to heavy-tailed residuals) cuts 2025 test QLIKE by **11.8%–13.6%** across every model and pair (all DM `p < 6e-4`) without changing MSE. After Duan smearing, Residual LSTM beats HAR-D on QLIKE on **all three pairs** (EUR/USD `0.2771` vs `0.2790`, ens `0.2752`; USD/CAD `0.2495` vs `0.2588`, ens `0.2490` `p = 0.014`; USD/JPY `0.2576` vs `0.2600`, ens `0.2566`).
+- Because MSE on $`\log \text{RV}`$ estimates $`\mathbb{E}[\log \text{RV}]`$, naive $`\exp(2\hat{y})`$ systematically underestimates $`\mathbb{E}[\text{RV}^2]`$ by Jensen's inequality. Applying strictly train-only **Duan smearing** ($`\hat{c}_{\text{Duan}} \approx 1.23\times\text{--}1.35\times`$, consistently exceeding Gaussian $`\exp(2\,\text{MSE}_{\text{train}}) \approx 1.16\times\text{--}1.20\times`$ due to heavy-tailed residuals) cuts 2025 test QLIKE by **11.8%–13.6%** across every model and pair (all DM `p < 6e-4`) without changing MSE. After Duan smearing, Residual LSTM beats HAR-D on QLIKE on **all three pairs** (EUR/USD `0.2771` vs `0.2790`, ens `0.2752`; USD/CAD `0.2495` vs `0.2588`, ens `0.2490` `p = 0.014`; USD/JPY `0.2576` vs `0.2600`, ens `0.2566`).
 
 #### Five-Minute RV Robustness Check
 Recomputing hourly RV from 12 clock-aligned 5-minute returns on the identical hours (`results/rv5min/comparison.json`) increases baseline MSE across all pairs due to coarser sampling, but preserves the qualitative Direct LSTM ranking: it still wins on EUR/USD (`-1.82%` MSE, 5/5 seeds, DM `p = 0.0074`; `-2.76%` QLIKE), trails on USD/CAD (`+0.70%` MSE, `p = 0.52`), and slightly edges HAR-D on USD/JPY MSE (`-0.79%`, `p = 0.080`) while trailing on QLIKE (`+1.24%`).

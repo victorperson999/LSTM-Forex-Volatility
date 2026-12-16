@@ -39,28 +39,28 @@ Keep the proposal's core HAR-D vs. compact LSTM table as the main result, and ad
   - **No-HAR LSTM** (`[y, ret_1h, sin, cos]`): worse than the full LSTM on every pair (2025 test MSE vs. full: EUR/USD `+0.9%`, USD/CAD `+0.9%`, USD/JPY `+3.4%`; DM ensemble vs. full `p < 0.03` on MSE for all 3 pairs), so the explicit 24h/120h/504h HAR averages do help the LSTM.
   - **Residual LSTM** (`HAR-D + LSTM` on $y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}$): beats HAR-D on all 3 pairs and 5/5 seeds on MSE (EUR/USD `-2.5%`, USD/CAD `-2.9%`, USD/JPY `-3.2%`; DM `p < 0.001`), and on QLIKE for USD/CAD (`-3.5%`, `p = 0.03`) and USD/JPY (`-2.4%`, `p = 0.004`); EUR/USD QLIKE ties HAR-D (`+0.02%`). It also has the lowest 2024 validation MSE on all 3 pairs, so validation-based selection would pick it too.
 
-- [ ] **Ablation B — Jensen's Inequality / QLIKE Variance-Bias Correction** *(zero retraining for Gaussian approximation; ~5 min retraining for exact Duan smearing)*
-  - Because MSE on $\log\text{RV}$ estimates $\mathbb{E}[\log\text{RV}]$, naive $\hat{\sigma}^2 = \exp(2\hat{y})$ systematically underestimates $\mathbb{E}[\text{RV}^2]$.
-  - **Zero-retraining option:** Apply the Gaussian residual correction $\exp(2 \cdot \text{train\_mse})$ using `history[best_epoch - 1]["train_mse"]` already saved in `results/final/{PAIR}/seed_*.json` (and `train_metrics["mse"]` in `results/har/{PAIR}_har.json`).
-  - **Exact Duan smearing option:** Retrain the 15 fast final seeds (~5 min) to record `y_hat_train` and compute $\hat{c} = \text{mean}(\exp(2(y_{\text{train}} - \hat{y}_{\text{train}})))$ (not currently saved on disk).
-- [ ] **Ablation C — Regime & Leverage-Effect Write-Up** *(numbers already computed in `results/analysis/subgroup_summary.json` and `figures/session_regime_breakdown.png`)*
-  - Write up how LSTM gains concentrate in active Western sessions (`Lon-NY -4.1% to -7.1%`) and after large signed hourly returns $R_t$ across all 3 pairs, while HAR-D's 23 exact hour dummies beat smooth `sin/cos` clock features during quiet Asian and Rollover hours.
+- [x] **Ablation B — Jensen's Inequality / QLIKE Variance-Bias Correction** *(completed via `src/fx_vol/ablation_b.py` -> `results_ablation/qlike_bias/summary.json` and `figures/qlike_bias_correction.png`; train-only shifts across HAR-D, Full LSTM, and Residual LSTM)*
+  - Applying train-only variance-scale bias correction cuts 2025 test QLIKE by **11.8%–13.6%** across every pair and model (all Diebold-Mariano `p < 6e-4`) without changing log-RV MSE: **HAR-D** drops `0.3205 -> 0.2790` (`-12.9%`) on EUR/USD, `0.2946 -> 0.2588` (`-12.2%`) on USD/CAD, and `0.2994 -> 0.2600` (`-13.2%`) on USD/JPY; **Full LSTM (5-seed mean)** drops `0.3128 -> 0.2706` (`-13.5%`), `0.2999 -> 0.2591` (`-13.6%`), and `0.3069 -> 0.2660` (`-13.3%`); **Residual LSTM (5-seed mean)** drops `0.3206 -> 0.2771` (`-13.6%`), `0.2843 -> 0.2495` (`-12.2%`), and `0.2922 -> 0.2576` (`-11.8%`).
+  - Exact Duan smearing ($\hat{c}_{\text{Duan}} \approx 1.23\text{–}1.35\times$) outperforms the Gaussian approximation ($\exp(2\cdot\text{MSE}_{\text{train}}) \approx 1.16\text{–}1.20\times$) on every pair and model due to right-skewed, heavy-tailed log-RV residuals, and the zero-retraining saved-epoch Gaussian approximation matches eval-mode Gaussian within `0.0004` QLIKE.
+- [x] **Ablation C — Regime, Session & Leverage-Effect Diagnosis** *(completed via `src/fx_vol/ablation_c.py` -> `results_ablation/regime_leverage/summary.json` and `figures/ablation_c_regime_leverage.png`; chronological zero-masked Bartlett HAC DM tests)*
+  - Directly compares HAR-D, Full LSTM (5-seed ens), and Residual LSTM (5-seed ens) across 5 UTC sessions, 3 volatility regimes, and 3 prior-hour signed-return $R_t$ buckets.
+  - **Residual LSTM beats HAR-D in all 15/15 (pair × session) cells**, turning every quiet-hour Full LSTM loss into a gain (Asian `00–06 UTC`: EUR/USD `+1.77% -> -6.04%` `p=7.5e-4`, USD/CAD `+4.75% -> -3.71%` `p=0.023`, USD/JPY `+4.55% -> -7.43%` `p=4.5e-7`; Rollover `20–23 UTC`: USD/CAD `+5.97% -> -3.52%` `p=0.020`, USD/JPY `+3.51% -> -2.08%` `p=0.172`), while also beating HAR-D in **9/9 prior-return $R_t$ buckets** (largest gains after sharp shocks, e.g., USD/JPY large drops `-6.90%` `p=0.0049`).
 
 ---
 
 ## 3. Final Repository README Checklist (Course Rubric)
 
-Update `README.md` so every required rubric component is complete:
+`README.md` has been formatted to match every required rubric section:
 
-- [ ] Introduction stating the deep learning model being built
-- [ ] Embed updated **Model Architecture Figure** (`figures/model_architecture.png`, all 7 inputs + output clearly labeled)
-- [ ] Parameter count & layer-by-layer breakdown *(exact counts live in `results/final/{PAIR}/summary.json` and `TRAINING_PROCESS.md`; copy into final submission `README.md`)*
-- [ ] Embed **2 real test-set examples** (`figures/test_case_studies.png`, 1 successful + 1 unsuccessful)
-- [ ] Data source, summary statistics, transformations, and chronological split justification *(full stats in `DATA_SOURCES.md` and `data/processed/*_meta.json`)*
-- [ ] Embed **training curve** of the final model (`figures/training_curves.png`) + hyperparameter tuning summary (`figures/window_sensitivity.png`)
-- [ ] Quantitative + qualitative results and justification for why performance is reasonable
-- [ ] **Ethical Considerations** section (misuse, single-provider & shock-period limitations)
-- [ ] **Authors & Work Split** section (who did what across the project)
+- [x] Introduction stating the deep learning model being built
+- [x] Embed updated **Model Architecture Figure** (`figures/model_architecture.png`, all 7 inputs + output clearly labeled)
+- [x] Parameter count & layer-by-layer breakdown (`5,281` / `13,729` vs `28` HAR-D)
+- [x] Embed **2 real test-set examples** (`figures/test_case_studies.png`, 1 successful + 1 unsuccessful)
+- [x] Data source, summary statistics, transformations, and chronological split justification
+- [x] Embed **training curve** of the final model (`figures/training_curves.png`) + hyperparameter tuning summary (`figures/window_sensitivity.png`)
+- [x] Quantitative + qualitative results (`figures/har_vs_lstm_results.png`, `figures/session_regime_breakdown.png`) and justification for why performance is reasonable
+- [x] **Ethical Considerations** section (misuse, single-provider & shock-period limitations)
+- [ ] **Authors & Work Split** section — drafted in `README.md`; finalize exact contributions with William & Bastien right before submission
 
 ---
 

@@ -1,0 +1,121 @@
+{
+  "symbol": "USDCAD",
+  "seed": 1,
+  "config": {
+    "seq_len": 24,
+    "hidden_size": 32,
+    "num_layers": 1,
+    "dropout": 0.0,
+    "lr": 0.001,
+    "batch_size": 256,
+    "max_epochs": 50,
+    "patience": 5,
+    "grad_clip_norm": 1.0
+  },
+  "param_count": {
+    "total": 5281,
+    "trainable": 5281,
+    "by_parameter": {
+      "lstm.weight_ih_l0": 896,
+      "lstm.weight_hh_l0": 4096,
+      "lstm.bias_ih_l0": 128,
+      "lstm.bias_hh_l0": 128,
+      "head.weight": 32,
+      "head.bias": 1
+    }
+  },
+  "best_epoch": 4,
+  "epochs_ran": 9,
+  "elapsed_sec": 24.3,
+  "val_metrics": {
+    "mse": 0.06561368671897702,
+    "rmse": 0.25615168693369367,
+    "mae": 0.18205054371664472,
+    "qlike": 0.23313367995197992,
+    "r2": 0.6737082255105725,
+    "n": 5339
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_mse_std": 0.9930149508150381,
+      "train_mse": 0.07528058990279325,
+      "val_mse": 0.06781454934026701,
+      "val_qlike": 0.22596893287321057
+    },
+    {
+      "epoch": 2,
+      "train_mse_std": 0.9822760813995091,
+      "train_mse": 0.07446647484457931,
+      "val_mse": 0.0659401088134952,
+      "val_qlike": 0.23205123236043193
+    },
+    {
+      "epoch": 3,
+      "train_mse_std": 0.9776924509357559,
+      "train_mse": 0.07411898923529968,
+      "val_mse": 0.06706472508281432,
+      "val_qlike": 0.22553908436679368
+    },
+    {
+      "epoch": 4,
+      "train_mse_std": 0.9750324574926932,
+      "train_mse": 0.07391733479357454,
+      "val_mse": 0.06561368671897704,
+      "val_qlike": 0.23313367995197992
+    },
+    {
+      "epoch": 5,
+      "train_mse_std": 0.9723229629873955,
+      "train_mse": 0.07371192767001636,
+      "val_mse": 0.06786673737092061,
+      "val_qlike": 0.22126104833288185
+    },
+    {
+      "epoch": 6,
+      "train_mse_std": 0.969520097628856,
+      "train_mse": 0.07349944209018115,
+      "val_mse": 0.06617092349573839,
+      "val_qlike": 0.2279714492442855
+    },
+    {
+      "epoch": 7,
+      "train_mse_std": 0.9671530300126379,
+      "train_mse": 0.07331999439269941,
+      "val_mse": 0.0669159225689358,
+      "val_qlike": 0.2225537781297901
+    },
+    {
+      "epoch": 8,
+      "train_mse_std": 0.9653367444071835,
+      "train_mse": 0.07318230154960745,
+      "val_mse": 0.06623394609485939,
+      "val_qlike": 0.22702569644791748
+    },
+    {
+      "epoch": 9,
+      "train_mse_std": 0.9633404383684243,
+      "train_mse": 0.07303096133453721,
+      "val_mse": 0.06656539692645802,
+      "val_qlike": 0.22308749120516524
+    }
+  ],
+  "test_metrics": {
+    "mse": 0.07125241489952266,
+    "rmse": 0.2669314797837128,
+    "mae": 0.1876025767721688,
+    "qlike": 0.291288182013844,
+    "r2": 0.7232961519235162,
+    "n": 5825
+  },
+  "variant": "residual",
+  "input_features": [
+    "y",
+    "y_bar_24",
+    "y_bar_120",
+    "y_bar_504",
+    "ret_1h",
+    "hour_sin",
+    "hour_cos"
+  ]
+}

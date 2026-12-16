@@ -1,0 +1,296 @@
+{
+  "EURUSD": {
+    "1min": {
+      "n_test": 5707,
+      "first_target_hour": "2025-01-01 23:00:00+00:00",
+      "last_target_hour": "2025-12-31 20:00:00+00:00",
+      "config": {
+        "seq_len": 48,
+        "hidden_size": 32,
+        "num_layers": 2,
+        "dropout": 0.1,
+        "lr": 0.001,
+        "batch_size": 256,
+        "max_epochs": 50,
+        "patience": 5,
+        "grad_clip_norm": 1.0
+      },
+      "har": {
+        "mse": 0.08066457627609915,
+        "qlike": 0.32053205620003666,
+        "r2": 0.6736582192751841
+      },
+      "lstm_ensemble": {
+        "mse": 0.0781681159429366,
+        "qlike": 0.3099515237291219,
+        "r2": 0.6837580592327458
+      },
+      "dm_ens_vs_har_mse": {
+        "mean_diff": -0.002496460333162536,
+        "z_stat": -3.015197974326129,
+        "p_value": 0.0025681156765700874
+      },
+      "dm_ens_vs_har_qlike": {
+        "mean_diff": -0.010580532470914766,
+        "z_stat": -1.5006521592076048,
+        "p_value": 0.1334455529656348
+      },
+      "lstm_seed_mse": {
+        "mean": 0.07920297561358454,
+        "std": 0.0005329199440426936,
+        "seeds_beating_har": 5,
+        "rel_pct_mean_vs_har": -1.8119486024594382
+      },
+      "lstm_seed_qlike": {
+        "mean": 0.31275132869674893,
+        "std": 0.0030575186887228426,
+        "seeds_beating_har": 5,
+        "rel_pct_mean_vs_har": -2.4274412973009976
+      }
+    },
+    "5min": {
+      "n_test": 5707,
+      "first_target_hour": "2025-01-01 23:00:00+00:00",
+      "last_target_hour": "2025-12-31 20:00:00+00:00",
+      "config": {
+        "seq_len": 48,
+        "hidden_size": 32,
+        "num_layers": 2,
+        "dropout": 0.1,
+        "lr": 0.001,
+        "batch_size": 256,
+        "max_epochs": 50,
+        "patience": 5,
+        "grad_clip_norm": 1.0
+      },
+      "har": {
+        "mse": 0.13588191504047584,
+        "qlike": 0.5083822707583142,
+        "r2": 0.5500552195420033
+      },
+      "lstm_ensemble": {
+        "mse": 0.13256846568327446,
+        "qlike": 0.4918405550282931,
+        "r2": 0.5610270198963079
+      },
+      "dm_ens_vs_har_mse": {
+        "mean_diff": -0.0033134493572013783,
+        "z_stat": -2.679981699521586,
+        "p_value": 0.0073626185266232385
+      },
+      "dm_ens_vs_har_qlike": {
+        "mean_diff": -0.016541715730021198,
+        "z_stat": -1.2567262981929666,
+        "p_value": 0.20885276194065136
+      },
+      "lstm_seed_mse": {
+        "mean": 0.13341407450351886,
+        "std": 0.0005312187025749947,
+        "seeds_beating_har": 5,
+        "rel_pct_mean_vs_har": -1.8161655553808391
+      },
+      "lstm_seed_qlike": {
+        "mean": 0.49432907142819227,
+        "std": 0.004108552249400228,
+        "seeds_beating_har": 5,
+        "rel_pct_mean_vs_har": -2.7642976827574817
+      }
+    }
+  },
+  "USDCAD": {
+    "1min": {
+      "n_test": 5825,
+      "first_target_hour": "2025-01-01 23:00:00+00:00",
+      "last_target_hour": "2025-12-31 20:00:00+00:00",
+      "config": {
+        "seq_len": 24,
+        "hidden_size": 32,
+        "num_layers": 1,
+        "dropout": 0.0,
+        "lr": 0.001,
+        "batch_size": 256,
+        "max_epochs": 50,
+        "patience": 5,
+        "grad_clip_norm": 1.0
+      },
+      "har": {
+        "mse": 0.07286435983416306,
+        "qlike": 0.2945645015582495,
+        "r2": 0.7170362747399657
+      },
+      "lstm_ensemble": {
+        "mse": 0.07272706648238601,
+        "qlike": 0.2968288682077386,
+        "r2": 0.7175694440199909
+      },
+      "dm_ens_vs_har_mse": {
+        "mean_diff": -0.0001372933517770448,
+        "z_stat": -0.17438860532251596,
+        "p_value": 0.8615600687494522
+      },
+      "dm_ens_vs_har_qlike": {
+        "mean_diff": 0.002264366649489138,
+        "z_stat": 0.36277263540137195,
+        "p_value": 0.7167747351101499
+      },
+      "lstm_seed_mse": {
+        "mean": 0.07394467089049614,
+        "std": 0.0007143839746325524,
+        "seeds_beating_har": 0,
+        "rel_pct_mean_vs_har": 1.4826330167338748
+      },
+      "lstm_seed_qlike": {
+        "mean": 0.29993852482387745,
+        "std": 0.006140120759709984,
+        "seeds_beating_har": 1,
+        "rel_pct_mean_vs_har": 1.8243960956596355
+      }
+    },
+    "5min": {
+      "n_test": 5825,
+      "first_target_hour": "2025-01-01 23:00:00+00:00",
+      "last_target_hour": "2025-12-31 20:00:00+00:00",
+      "config": {
+        "seq_len": 24,
+        "hidden_size": 32,
+        "num_layers": 1,
+        "dropout": 0.0,
+        "lr": 0.001,
+        "batch_size": 256,
+        "max_epochs": 50,
+        "patience": 5,
+        "grad_clip_norm": 1.0
+      },
+      "har": {
+        "mse": 0.12485108937950246,
+        "qlike": 0.4992757205050868,
+        "r2": 0.5975766603564747
+      },
+      "lstm_ensemble": {
+        "mse": 0.12420207855365262,
+        "qlike": 0.5268504209486666,
+        "r2": 0.5996685692481096
+      },
+      "dm_ens_vs_har_mse": {
+        "mean_diff": -0.0006490108258498233,
+        "z_stat": -0.6455565843766273,
+        "p_value": 0.518566561883474
+      },
+      "dm_ens_vs_har_qlike": {
+        "mean_diff": 0.027574700443579785,
+        "z_stat": 1.2494381109396497,
+        "p_value": 0.21150487646801475
+      },
+      "lstm_seed_mse": {
+        "mean": 0.12572558721419122,
+        "std": 0.0013929983891531215,
+        "seeds_beating_har": 1,
+        "rel_pct_mean_vs_har": 0.7004326826741617
+      },
+      "lstm_seed_qlike": {
+        "mean": 0.5311951265910548,
+        "std": 0.006967723282450469,
+        "seeds_beating_har": 0,
+        "rel_pct_mean_vs_har": 6.393142060598727
+      }
+    }
+  },
+  "USDJPY": {
+    "1min": {
+      "n_test": 5848,
+      "first_target_hour": "2025-01-01 23:00:00+00:00",
+      "last_target_hour": "2025-12-31 20:00:00+00:00",
+      "config": {
+        "seq_len": 12,
+        "hidden_size": 32,
+        "num_layers": 1,
+        "dropout": 0.0,
+        "lr": 0.001,
+        "batch_size": 256,
+        "max_epochs": 50,
+        "patience": 5,
+        "grad_clip_norm": 1.0
+      },
+      "har": {
+        "mse": 0.08293957573064795,
+        "qlike": 0.29939259378739336,
+        "r2": 0.6054292572773758
+      },
+      "lstm_ensemble": {
+        "mse": 0.08295656796163325,
+        "qlike": 0.304353227736372,
+        "r2": 0.6053484196658818
+      },
+      "dm_ens_vs_har_mse": {
+        "mean_diff": 1.6992230985309943e-05,
+        "z_stat": 0.023667685754247474,
+        "p_value": 0.9811176818143845
+      },
+      "dm_ens_vs_har_qlike": {
+        "mean_diff": 0.004960633948978663,
+        "z_stat": 1.1862533137575941,
+        "p_value": 0.23552227761073696
+      },
+      "lstm_seed_mse": {
+        "mean": 0.08393035716186718,
+        "std": 0.00022476588071884782,
+        "seeds_beating_har": 0,
+        "rel_pct_mean_vs_har": 1.194582227472285
+      },
+      "lstm_seed_qlike": {
+        "mean": 0.3068923791986591,
+        "std": 0.00220038403443008,
+        "seeds_beating_har": 0,
+        "rel_pct_mean_vs_har": 2.5050003129307608
+      }
+    },
+    "5min": {
+      "n_test": 5848,
+      "first_target_hour": "2025-01-01 23:00:00+00:00",
+      "last_target_hour": "2025-12-31 20:00:00+00:00",
+      "config": {
+        "seq_len": 12,
+        "hidden_size": 32,
+        "num_layers": 1,
+        "dropout": 0.0,
+        "lr": 0.001,
+        "batch_size": 256,
+        "max_epochs": 50,
+        "patience": 5,
+        "grad_clip_norm": 1.0
+      },
+      "har": {
+        "mse": 0.1365227615015159,
+        "qlike": 0.45455858853204506,
+        "r2": 0.4945059546858358
+      },
+      "lstm_ensemble": {
+        "mse": 0.1343963402787988,
+        "qlike": 0.4571132425535796,
+        "r2": 0.5023793177360054
+      },
+      "dm_ens_vs_har_mse": {
+        "mean_diff": -0.002126421222717106,
+        "z_stat": -1.7479993808732806,
+        "p_value": 0.08046413462631119
+      },
+      "dm_ens_vs_har_qlike": {
+        "mean_diff": 0.002554654021534411,
+        "z_stat": 0.34313062285652696,
+        "p_value": 0.7315001943646893
+      },
+      "lstm_seed_mse": {
+        "mean": 0.13544663084287942,
+        "std": 0.00023528660485605332,
+        "seeds_beating_har": 5,
+        "rel_pct_mean_vs_har": -0.7882426686956066
+      },
+      "lstm_seed_qlike": {
+        "mean": 0.46021098582050673,
+        "std": 0.006087255688694871,
+        "seeds_beating_har": 1,
+        "rel_pct_mean_vs_har": 1.2434914730608366
+      }
+    }
+  }
+}

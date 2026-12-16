@@ -1,0 +1,111 @@
+\begin{thebibliography}{16}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Alexandridis et~al.(2024)Alexandridis, Panopoulou, and
+  Souropanis]{alexandridis2024}
+Antonios~K. Alexandridis, Ekaterini Panopoulou, and Ioannis Souropanis.
+\newblock Forecasting exchange rate volatility: An amalgamation approach.
+\newblock \emph{Journal of International Financial Markets, Institutions and
+  Money}, 97:\penalty0 102067, 2024.
+\newblock \doi{10.1016/j.intfin.2024.102067}.
+
+\bibitem[Andersen et~al.(2003)Andersen, Bollerslev, Diebold, and
+  Labys]{andersen2003}
+Torben~G. Andersen, Tim Bollerslev, Francis~X. Diebold, and Paul Labys.
+\newblock Modeling and forecasting realized volatility.
+\newblock \emph{Econometrica}, 71\penalty0 (2):\penalty0 579--625, 2003.
+
+\bibitem[{Bank for International Settlements}(2025)]{bis2025}
+{Bank for International Settlements}.
+\newblock {OTC} foreign exchange turnover in {April} 2025.
+\newblock Triennial Central Bank Survey,
+  \url{https://www.bis.org/statistics/rpfx25_fx.htm}, 2025.
+
+\bibitem[Christensen et~al.(2023)Christensen, Siggaard, and
+  Veliyev]{christensen2023}
+Kim Christensen, Mathias Siggaard, and Bezirgen Veliyev.
+\newblock A machine learning approach to volatility forecasting.
+\newblock \emph{Journal of Financial Econometrics}, 21\penalty0 (5):\penalty0
+  1680--1727, 2023.
+
+\bibitem[Corsi(2009)]{corsi2009}
+Fulvio Corsi.
+\newblock A simple approximate long-memory model of realized volatility.
+\newblock \emph{Journal of Financial Econometrics}, 7\penalty0 (2):\penalty0
+  174--196, 2009.
+
+\bibitem[Dautel et~al.(2020)Dautel, H{\"a}rdle, Lessmann, and Seow]{dautel2020}
+Alexander~Jakob Dautel, Wolfgang~Karl H{\"a}rdle, Stefan Lessmann, and
+  Hsin-Vonn Seow.
+\newblock Forex exchange rate forecasting using deep recurrent neural networks.
+\newblock \emph{Digital Finance}, 2\penalty0 (1):\penalty0 69--96, 2020.
+\newblock \doi{10.1007/s42521-020-00019-x}.
+
+\bibitem[Hochreiter and Schmidhuber(1997)]{hochreiter1997}
+Sepp Hochreiter and J{\"u}rgen Schmidhuber.
+\newblock Long short-term memory.
+\newblock \emph{Neural Computation}, 9\penalty0 (8):\penalty0 1735--1780, 1997.
+
+\bibitem[Islam et~al.(2020)Islam, Hossain, Rahman, Hossain, and
+  Andersson]{islam2020}
+Md.~Saiful Islam, Emam Hossain, Abdur Rahman, Mohammad~Shahadat Hossain, and
+  Karl Andersson.
+\newblock A review on recent advancements in {FOREX} currency prediction.
+\newblock \emph{Algorithms}, 13\penalty0 (8):\penalty0 186, 2020.
+\newblock \doi{10.3390/a13080186}.
+
+\bibitem[Liao et~al.(2021)Liao, Chen, and Ni]{liao2021}
+Shujian Liao, Jian Chen, and Hao Ni.
+\newblock Forex trading volatility prediction using neural network models.
+\newblock arXiv preprint arXiv:2112.01166, 2021.
+
+\bibitem[Liu et~al.(2015)Liu, Patton, and Sheppard]{liu2015}
+Lily~Y. Liu, Andrew~J. Patton, and Kevin Sheppard.
+\newblock Does anything beat 5-minute {RV}? {A} comparison of realized measures
+  across multiple asset classes.
+\newblock \emph{Journal of Econometrics}, 187\penalty0 (1):\penalty0 293--311,
+  2015.
+
+\bibitem[Olsen et~al.(2025)Olsen, Djupsk{\aa}s, de~Lange, and
+  Risstad]{olsen2025}
+A.~Olsen, G.~Djupsk{\aa}s, P.~E. de~Lange, and M.~Risstad.
+\newblock Forecasting implied volatilities of currency options with machine
+  learning techniques and econometrics models.
+\newblock \emph{International Journal of Data Science and Analytics},
+  20:\penalty0 1329--1347, 2025.
+
+\bibitem[Patton(2011)]{patton2011}
+Andrew~J. Patton.
+\newblock Volatility forecast comparison using imperfect volatility proxies.
+\newblock \emph{Journal of Econometrics}, 160\penalty0 (1):\penalty0 246--256,
+  2011.
+
+\bibitem[Rodikov and Antulov-Fantulin(2022)]{rodikov2022}
+German Rodikov and Nino Antulov-Fantulin.
+\newblock Can {LSTM} outperform volatility-econometric models?
+\newblock arXiv preprint arXiv:2202.11581, 2022.
+
+\bibitem[Rossi(2013)]{rossi2013}
+Barbara Rossi.
+\newblock Exchange rate predictability.
+\newblock \emph{Journal of Economic Literature}, 51\penalty0 (4):\penalty0
+  1063--1119, 2013.
+
+\bibitem[Wang and Lu(2024)]{wang2024}
+Zian Wang and Xinyi Lu.
+\newblock {COMEX} copper futures volatility forecasting: Econometric models and
+  deep learning.
+\newblock arXiv preprint arXiv:2409.08356, 2024.
+
+\bibitem[Zhang et~al.(2024)Zhang, Zhang, Cucuringu, and Qian]{zhang2024}
+Chao Zhang, Yihuang Zhang, Mihai Cucuringu, and Zhongmin Qian.
+\newblock Volatility forecasting with machine learning and intraday
+  commonality.
+\newblock \emph{Journal of Financial Econometrics}, 22\penalty0 (2):\penalty0
+  492--530, 2024.
+
+\end{thebibliography}

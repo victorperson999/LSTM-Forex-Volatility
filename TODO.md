@@ -26,8 +26,8 @@ Shared checklist for **William Penn, Victor Jiang, and Bastien Wu**. Completed i
   - EUR/USD successful (`2025-01-27 05:00 UTC`, err `0.0001` vs HAR-D `0.0347`) and unsuccessful (`2025-04-02 20:00 UTC` US tariff shock, ~15x RV jump at NY close).
 - [x] **Redraw Model Architecture Figure** *(completed via `figures/model_architecture.png`)*
   - Labels all 7 input features ($y_i$, $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, $\bar{y}_i^{(504)}$, $R_i$, $\sin$, $\cos$), Dropout on $h_t$, Linear head, unstandardization, next-hour $\log\text{RV}$ output ($\hat{y}_{t+1}$), and exact parameter counts. *(Still needs a descriptive, accessible caption and in-text reference when embedded into the final paper & README.)*
-- [ ] **Optional proposal check: 5-minute returns RV sanity check** *(mentioned in proposal Section 2)*
-  - Recompute hourly RV from 5-minute returns on the same dates and check whether HAR-D vs. LSTM conclusions hold. *(Requires running `download` + `preprocess` locally first, plus a small 5-minute aggregation helper since `preprocess.py` enforces 60-second spacing.)*
+- [x] **Optional proposal check: 5-minute returns RV sanity check** *(completed via `preprocess --rv-sampling-minutes 5` -> `results/rv5min/` and `src/fx_vol/rv_sampling_check.py` -> `results/rv5min/comparison.json`)*
+  - Recomputed hourly RV from 12 clock-aligned 5-minute returns on the identical hours, refit HAR-D, and retrained 5 seeds of each pair's tuned LSTM config. EUR/USD conclusion holds (LSTM wins 5/5 seeds on MSE `-1.8%` and QLIKE `-2.8%`; DM MSE `p = 0.007`); USD/CAD still favours HAR-D; USD/JPY flips to a slight LSTM MSE edge (`-0.8%`, 5/5 seeds, DM `p = 0.08`) but HAR-D keeps QLIKE, so it stays a statistical tie.
 
 ---
 
@@ -35,9 +35,10 @@ Shared checklist for **William Penn, Victor Jiang, and Bastien Wu**. Completed i
 
 Keep the proposal's core HAR-D vs. compact LSTM table as the main result, and add these fast, targeted ablations/analyses to strengthen **Results**, **Discussion**, and **Limitations**:
 
-- [ ] **Ablation A — Feature & Residual LSTM Study** *(~5–10 min compute; **always pass `--results-dir results_ablation`** so you never overwrite committed `results/final/`)*
-  - Train a **No-HAR LSTM** (`[y, ret_1h, sin, cos]` only — requires updating the 7-feature assertion in `src/fx_vol/data/dataset.py` or using a separate feature-subset loader) to test whether passing explicit 24h/120h/504h HAR averages actually improves LSTM performance.
-  - Train a **Residual LSTM** (`HAR-D + LSTM` predicting $y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}$) to test whether letting OLS handle the linear baseline & seasonality allows the LSTM to beat HAR-D on USD/CAD and 2025 USD/JPY too.
+- [x] **Ablation A — Feature & Residual LSTM Study** *(completed via `src/fx_vol/ablation.py` -> `results_ablation/{no_har,residual}/` and `results_ablation/comparison.json`; each pair's tuned config, same 5 seeds and test hours, no re-tuning)*
+  - **No-HAR LSTM** (`[y, ret_1h, sin, cos]`): worse than the full LSTM on every pair (2025 test MSE vs. full: EUR/USD `+0.9%`, USD/CAD `+0.9%`, USD/JPY `+3.4%`; DM ensemble vs. full `p < 0.03` on MSE for all 3 pairs), so the explicit 24h/120h/504h HAR averages do help the LSTM.
+  - **Residual LSTM** (`HAR-D + LSTM` on $y_{t+1} - \hat{y}^{\text{HAR}}_{t+1}$): beats HAR-D on all 3 pairs and 5/5 seeds on MSE (EUR/USD `-2.5%`, USD/CAD `-2.9%`, USD/JPY `-3.2%`; DM `p < 0.001`), and on QLIKE for USD/CAD (`-3.5%`, `p = 0.03`) and USD/JPY (`-2.4%`, `p = 0.004`); EUR/USD QLIKE ties HAR-D (`+0.02%`). It also has the lowest 2024 validation MSE on all 3 pairs, so validation-based selection would pick it too.
+
 - [ ] **Ablation B — Jensen's Inequality / QLIKE Variance-Bias Correction** *(zero retraining for Gaussian approximation; ~5 min retraining for exact Duan smearing)*
   - Because MSE on $\log\text{RV}$ estimates $\mathbb{E}[\log\text{RV}]$, naive $\hat{\sigma}^2 = \exp(2\hat{y})$ systematically underestimates $\mathbb{E}[\text{RV}^2]$.
   - **Zero-retraining option:** Apply the Gaussian residual correction $\exp(2 \cdot \text{train\_mse})$ using `history[best_epoch - 1]["train_mse"]` already saved in `results/final/{PAIR}/seed_*.json` (and `train_metrics["mse"]` in `results/har/{PAIR}_har.json`).

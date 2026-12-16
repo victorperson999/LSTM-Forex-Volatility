@@ -1,0 +1,267 @@
+\documentclass{article}
+
+% if you need to pass options to natbib, use, e.g.:
+%     \PassOptionsToPackage{numbers, compress}{natbib}
+% before loading neurips_2026
+
+% The authors should use one of these tracks.
+% Before accepting by the NeurIPS conference, select one of the options below.
+% 0. "default" for submission
+% \usepackage{neurips_2026}
+% the "default" option is equal to the "main" option, which is used for the Main Track with double-blind reviewing.
+% 1. "main" option is used for the Main Track
+%  \usepackage[main]{neurips_2026}
+% 2. "position" option is used for the Position Paper Track
+%  \usepackage[position]{neurips_2026}
+% 3. "eandd" option is used for the Evaluations & Datasets Track
+ % \usepackage[eandd]{neurips_2026}
+% 4. "creativeai" option is used for the Creative AI Track
+%  \usepackage[creativeai]{neurips_2026}
+% 5. "sglblindworkshop" option is used for the Workshop with single-blind reviewing
+ % \usepackage[sglblindworkshop]{neurips_2026}
+% 6. "dblblindworkshop" option is used for the Workshop with double-blind reviewing
+%  \usepackage[dblblindworkshop]{neurips_2026}
+% 7. "education" option is used for the Education Track
+%  \usepackage[education]{neurips_2026}
+
+
+% After being accepted, the authors should add "final" behind the track to compile a camera-ready version.
+% 1. Main Track
+%  \usepackage[main, final]{neurips_2026}
+% 2. Position Paper Track
+%  \usepackage[position, final]{neurips_2026}
+% 3. Evaluations & Datasets Track
+ % \usepackage[eandd, final]{neurips_2026}
+% 4. Creative AI Track
+%  \usepackage[creativeai, final]{neurips_2026}
+% 5. Workshop with single-blind reviewing
+%  \usepackage[sglblindworkshop, final]{neurips_2026}
+% 6. Workshop with double-blind reviewing
+%  \usepackage[dblblindworkshop, final]{neurips_2026}
+% Note. For the workshop paper template, both \title{} and \workshoptitle{} are required, with the former indicating the paper title shown in the title and the latter indicating the workshop title displayed in the footnote.
+% For workshops (5., 6.), the authors should add the name of the workshop, "\workshoptitle" command is used to set the workshop title.
+% \workshoptitle{WORKSHOP TITLE}
+% 7. Education Track
+% \usepackage[education, final]{neurips_2026}
+
+% "preprint" option is used for arXiv or other preprint submissions
+ \usepackage[preprint]{neurips_2026}
+
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[nonatbib]{neurips_2026}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}
+\usepackage{float}
+
+% Note. For the workshop paper template, both \title{} and \workshoptitle{} are required, with the former indicating the paper title shown in the title and the latter indicating the workshop title displayed in the footnote. 
+\title{Predicting Forex Volatility using LSTM}
+
+
+\author{
+  William Penn\\
+  University of Toronto\\
+  \texttt{william.penn@mail.utoronto.ca} \\
+  \And
+  Victor Jiang\\
+  University of Toronto \\
+  \texttt{vic.jiang@mail.utoronto.ca} \\
+  \And
+  Bastien Wu \\
+  University of Toronto \\
+  \texttt{bastien.wu@mail.utoronto.ca} \\
+}
+
+
+\begin{document}
+
+
+\maketitle
+
+
+\begin{abstract}
+
+Volatility in the world of forex exchange (forex) market is a very crucial aspect in deciding whether a person should hold out a long position, or quickly cut their losses to avoid losing even more money. If the forex player is able to determine the rate of volatility in the next hour, then they would be able to make a better-informed decision on their forex position. This project researches on whether a compact long short-term memory (LSTM) network can come up with a system that improves the one-hour volatility forecasts over the statistical baselines for EUR/USD, USD/CAD, and USD/JPY, respectively. We plan to use the historical bid-price candles from Dukascopy from 2016-2025 and use a chronological training, validation, and test set to avoid any biases from having access to future data. Why LSTM? Since forex volatility is a time-series prediction problem, LSTM would make the "ideal" RNN model to use here due to its innate ability to maintain a memory state, whilst learning various patterns \& dependencies across various sequences in our dataset. The forecasts produced by LSTM will then be evaluated using mean squared error (MSE) on log-volatility, as well as supplementary variance-scale loss \& descriptive analysis across various test subgroups. This projects aims to be able to assess whether using this historical recurring sequence modeling (temporal modeling) with LSTM is able to add and provide useful information to the forex holders on the live, current foreign exchange market.
+
+\end{abstract}
+
+\section{Introduction}
+
+The foreign exchange (FX) market is one of the biggest financial markets in the world, with an average turnover of \$9.6 trillion per day in April 2025~\citep{bis2025}.  Volatility measures how large price moves are, and it matters to anyone exposed to exchange rates. Market users use volatility forecasts to price derivatives, build trading strategies, and hedge portfolios~\citep{alexandridis2024}. Predicting the direction of an exchange rate is notoriously difficult~\citep{rossi2013}, but volatility is more predictable because it is persistent: calm periods and turbulent periods both tend to last~\citep{andersen2003}. This makes volatility forecasting a practical problem where a model can realistically learn useful structure from past data.
+
+Note that volatility cannot be directly observed, but is able to be estimated from highly frequent prices. We will use realized volatility (RV), which measures how much a price has moved within a period using its squared root of the sum of the squared intraperiod returns. RV is positive and right-skewed, while its logarithm is approximately Gaussian~\citep{andersen2003}. Log RV is therefore a better target for a model trained with squared error, so we will predict log RV rather than RV.
+
+\paragraph{Problem statement.} Our goal is to forecast the next hour's log RV for three major currency pairs: EUR/USD, USD/CAD, and USD/JPY. This is a regression problem. We will train one LSTM per pair. The input is a sequence of the previous $N$ hours, $(\mathbf{x}_{t-N+1}, \dots, \mathbf{x}_t)$, stored as a real-valued matrix of shape $N \times d$. Each $\mathbf{x}_i \in \mathbb{R}^d$ contains that hour's log RV and any other input features we select. The output is a single real number, $\hat{y}_{t+1}$, the predicted log RV for hour $t+1$.
+
+\paragraph{Why deep learning is reasonable.} The standard baseline for this task, the Heterogeneous Autoregressive (HAR) model~\citep{corsi2009}, is a linear regression on past volatility averaged over a few fixed time spans. The HAR is simple and difficult to beat, but its structure is chosen by hand and it is not able to learn nonlinear relationships between inputs. An LSTM~\citep{hochreiter1997} instead learns what to keep from the input sequence, and its gated memory is suited to a series with long-lasting dependence. Our hourly data also gives us roughly 60,000 observations per pair, compared with a few thousand in a typical daily study. This matters because \citet{zhang2024} found that LSTMs beat linear models at intraday horizons, but not at the daily horizon, where they attribute the weaker result to having less training data. We do not assume that the LSTM will win, so we will compare it directly against HAR.
+
+
+\section{Background and Related Work}
+
+\paragraph{The FX market.} Currencies are traded in pairs, for example USD/JPY is the price of one US dollar in Japanese yen. Trading runs 24 hours a day on weekdays and moves through the Asian, European, and North American time zones~\citep{islam2020}. Unlike a stock exchange, the market has no daily closing time, so we can compute RV for every trading hour. Activity changes as these sessions open and close, so we expect a strong time-of-day pattern in volatility.
+
+\paragraph{Realized volatility.} Let $P_{t,i}$ be the price at minute $i$ of hour $t$, and let $M_t \leq 60$ be the number of 1-minute returns available in that hour. We define the 1-minute log return, the realized volatility, and our target as
+\begin{equation}
+  \label{eq:rv}
+  r_{t,i} = \log P_{t,i} - \log P_{t,i-1}, \qquad
+  \mathrm{RV}_t = \sqrt{\sum_{i=1}^{M_t} r_{t,i}^2}, \qquad
+  y_t = \log \mathrm{RV}_t .
+\end{equation}
+
+Sampling more often gives RV more data to work with, but short-term prices also contain noise from how trades and quotes are recorded. \citet{liu2015} finds that it is difficult to significantly beat RV computed from 5-minute returns. However, an hour contains only twelve 5-minute returns, so we will use 1-minute returns as \citet{zhang2024} does, and we can test 5-minute returns as a verification check.
+
+\paragraph{The HAR model.} \citet{corsi2009} models volatility as a linear function of its recent daily, weekly, and monthly averages, which captures long-lasting dependence with very few parameters. We adapt it to hourly data by adding the previous hour and an hour-of-day term, similar to the HAR-D model of \citet{zhang2024}:
+\begin{equation}
+  \hat{y}_{t+1} = \beta_0 + \beta_h y_t + \beta_d \bar{y}_t^{(24)} + \beta_w \bar{y}_t^{(120)} + \beta_m \bar{y}_t^{(504)} + \delta_{\tau(t+1)},
+  \qquad
+  \bar{y}_t^{(k)} = \frac{1}{k} \sum_{j=0}^{k-1} y_{t-j},
+\end{equation}
+where $k = 24$, $120$, and $504$ are the hours in one trading day, one five-day week, and 21 trading days, and $\tau(t+1) \in \{0, \dots, 23\}$ is the hour of day being predicted. The coefficients are estimated with ordinary least squares.
+
+\paragraph{Evaluating volatility forecasts.} We will report mean squared error on log RV and the QLIKE loss. For a variance $\sigma_t^2 = \mathrm{RV}_t^2$ and a forecast $\hat{\sigma}_t^2 = \exp(2\hat{y}_t)$, QLIKE is
+\begin{equation}
+  \mathrm{QLIKE} = \frac{1}{T} \sum_{t=1}^{T} \left( \frac{\sigma_t^2}{\hat{\sigma}_t^2} - \log \frac{\sigma_t^2}{\hat{\sigma}_t^2} - 1 \right).
+\end{equation}
+QLIKE is a robust way to compare models when true volatility can only be estimated~\citep{patton2011}, and it penalizes underestimating volatility more heavily than overestimating it~\citep{wang2024}. This suits our task, because an underestimate is the more dangerous error for a user managing risk.
+
+\paragraph{Neural networks versus HAR.} \citet{zhang2024} is the work closest to ours. They use the same type of target, log RV built from 1-minute returns, for 93 US stocks from 2011 to 2021. They compare HAR, linear regression, LASSO, XGBoost, an MLP, and an LSTM, and they find that the LSTM has the best QLIKE at the 10, 30, and 65 minute horizons, while a linear model is best at one day. Other results are more mixed. \citet{christensen2023} find that machine learning beats HAR models on Dow Jones stocks, even with little tuning. \citet{wang2024} find that HAR beats recurrent networks on daily copper futures volatility, while the two are about equal on hourly data. \citet{rodikov2022} find that an LSTM generally does not beat HAR unless its input window length is tuned, which is why we treat $N$ as an important hyperparameter.
+
+\paragraph{Forecasting in FX.} \citet{liao2021} are the closest FX study we found. They train LSTMs on one-minute data for four currency pairs from 2018 to 2019 and predict the next minute's log price range, beating AR and GARCH baselines. They also find that adding related pairs helps less liquid currencies. \citet{alexandridis2024} forecast monthly RV for seven currencies using macroeconomic and financial predictors, and they find that averaging many models works the best. \citet{dautel2020} predicts the direction of daily FX returns and find that LSTMs and GRUs score better statistically, but a simpler network does about as well on trading profit. \citet{olsen2025} forecast EUR/USD implied volatility, which is derived from option prices rather than past price moves, and find that LSTMs do well at short maturities while extended GARCH models outperform them overall.
+
+\paragraph{Our contribution.} We build on \citet{zhang2024} by using the same target and the same comparison between an LSTM and HAR, but we apply them to a different market. FX trades around the clock, has no opening or closing auction, and is decentralized, so results from US stocks may not carry over. We differ from \citet{liao2021} by forecasting RV one hour ahead rather than a price range one minute ahead, by comparing against HAR, and by using 10 years of data rather than two. Among the papers we reviewed, none compares an LSTM with HAR for hourly FX realized volatility, and our project solves this gap.
+
+
+\section{Data}
+
+\subsection{Dataset \& Target Construction}
+
+For the data, we plan to use Dukascopy as our data provider and use their one-minute bid-price candles from 2016-2025 for EUR/USD, USD/CAD, and USD/JPY forex pairs as our historical forex dataset. We will use the bid closing price as our actual price field. The reason why we are specifically using Dukascopy, and these forex pairs is because Dukascopy provides the historical price data with documented bar intervals and separate bid/ask prices, and these widely traded currency pairs will help us investigate the volatility forecasting performance on different currency pairs.
+
+To calculate the volatility of each forex pair, here is how we process the raw data entries into hourly log-realized volatility values that we can use:
+
+\paragraph{1. Per-minute Log Returns}
+
+\begin{equation}
+    r_m = \log P_m - \log P_{m-1}
+\end{equation}
+
+This helps us quantify $r_m$ (the relative price movement) given the logarithmic price ratio between two subsequent one-minute closing prices, $P_m$ and $P_{m-1}$.
+
+\paragraph{2. Hourly Realized Variance}
+
+We calculate the hourly realized variance by summing the squared minute returns within each hour:
+
+\begin{equation}
+    v_h = \sum_{m \in \mathcal{M}_h} r_m^2
+\end{equation}
+
+$\mathcal{M}_h$ represents the set of all valid one-minute return intervals within hour $h$, and $v_h$ is the hourly realized variance.
+
+\paragraph{3. Hourly Log Realized Volatility.}
+
+Finally, we obtain realized volatility by taking the square root of realized variance, followed by the natural logarithm:
+
+\begin{equation}
+    s_h = \sqrt{v_h}, \qquad y_h = \log s_h
+\end{equation}
+
+By taking the square root of the realized variance to get $s_h$, and then its natural log, we obtain $y_h$, the hourly log-realized volatility. With these datapoints, our LSTM model will receive a sequence of hourly features, including $y_h$, and learn to predict the future volatility of the given forex market ($y_{h+1}$)
+
+
+\subsection{Preprocessing}
+
+For the preprocessing step, we plan to create a pipeline that will convert the candles' start timestamps to their close-availability times by adding one minute, and then sort them in UTC and validate their price, candle fields, etc. The following are the various steps that will be done to organize to create proper data points for our testing purposes. Identical duplicates will be removed, and each return must span exactly one minute. Hours with incomplete minute entries in the dataset (e.g. only 58/60 minute data points) will be excluded from our various sets. Each retaining hours requires exatly 60 valid one-minute returns. Hours where RV is zero will also be excluded, because log RV is undefined there. Histories should be indexed by valid trading-hour observations. Prices will not be interpolated or extrapolated when various data points may be missing.
+
+
+\subsection{Dataset split}
+
+Our dataset from Dukascopy (2016-2025) will be split into the following format.
+
+\begin{enumerate}
+    \item Training Set: 80\% (2016-2023)
+    \item Validation Set: 10\% (2024)
+    \item Test Set: 10\% (2025)
+\end{enumerate}
+
+The reason why the dataset is split in this orientation (instead of, for example: random sampling, random systematic sampling (every other year), or random sampling by the month), is because randomized data selection could place future observations in the training set, relative to the evaluation period, which makes this an unrealistic forecasting test (look-ahead bias / temporal information leakage). This may lead to overfitting, or worse, allow our model to perform extremely well on our validation \& test set, but lead to poor generalization to various future, unseen market conditions. Therefore, this chronological dataset split is used to preserve the forecasting information set. For each pair, the mean \& standard deviation used to scale the inputs and the target will be estimated on training data alone. In addition, we will use the validation set to help us select and tune our hyperparameters, the test set will be reserved for the final comparison and will not be used to improve / finetune our LSTM model. Another thing to note is that: the selected dataset spans across various economic conditions and market regimes (e.g COVID, US-China trade wars, etc) that have a huge impact on the historical performance of these forex pairs. We should regard them as a generalization challenge, instead of a reason to randomize our observations across various time periods, since the future will also have their own unique circumstances that our model (hopefully) will be able to account for.
+
+
+\section{Model Architecture}
+
+We will train a separate, compact LSTM~\citep{hochreiter1997} for each currency pair to predict the next hour's log realized volatility. We are keeping the model small because a simpler network can perform as well as a more complex one on noisy FX data~\citep{dautel2020}.
+ 
+\paragraph{Input features.} Each input is a sequence covering the previous $N$ trading hours, written as $(\mathbf{x}_{t-N+1}, \dots, \mathbf{x}_t)$, so the input matrix has shape $N \times 7$. Each hourly vector $\mathbf{x}_i \in \mathbb{R}^7$ contains:
+\begin{itemize}
+  \item the log realized volatility $y_i$;
+  \item the three HAR averages $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, and $\bar{y}_i^{(504)}$;
+  \item the hourly log return $R_i = \sum_{j=1}^{M_i} r_{i,j}$, which keeps the direction of the price move that RV discards;
+  \item the hour of day, encoded as $\sin(2\pi\tau(i)/24)$ and $\cos(2\pi\tau(i)/24)$ so that 23:00 and 00:00 are close together.
+\end{itemize}
+The HAR averages give the LSTM at least the same information as the baseline, even when $N$ is shorter than the 504-hour monthly window. We will standardize the target and the first five features using the mean and standard deviation of the training set only.
+ 
+\paragraph{Network.} The LSTM reads the sequence one hour at a time, starting from zero hidden and cell states:
+\begin{equation}
+  (\mathbf{h}_i, \mathbf{c}_i) = \mathrm{LSTM}(\mathbf{x}_i, \mathbf{h}_{i-1}, \mathbf{c}_{i-1}), \qquad i = t-N+1, \dots, t.
+\end{equation}
+We then apply dropout to the final hidden state $\mathbf{h}_t$ and pass it through one linear layer to get a single output:
+\begin{equation}
+  \hat{y}_{t+1} = \mathbf{w}^{\top} \mathrm{Dropout}(\mathbf{h}_t) + b.
+\end{equation}
+The output has no activation function because log RV can take any real value. Predictions are converted back to the original log RV scale before evaluation. With the starting configuration in Table~\ref{tab:hyperparameters}, the model has about 5,000 trainable parameters.
+ 
+\begin{table}[ht]
+  \caption{Proposed hyperparameters, final values will be selected using validation MSE.}
+  \label{tab:hyperparameters}
+  \centering
+  \begin{tabular}{lll}
+    \toprule
+    Hyperparameter & Starting value & Search values \\
+    \midrule
+    Input length $N$ (hours) & 48 & 12, 24, 48, 120 \\
+    Hidden size & 32 & 16, 32, 64 \\
+    LSTM layers & 1 & 1, 2 \\
+    Dropout rate & 0.1 & 0, 0.1, 0.3 \\
+    Learning rate & $10^{-3}$ & $10^{-4}$, $3 \times 10^{-4}$, $10^{-3}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+ 
+\paragraph{Training.} We will train on the chronological training set described in the Data section, minimizing the mean squared error between $\hat{y}_{t+1}$ and the standardized log RV. We will use the Adam optimizer with a batch size of 256, clip gradients to a norm of 1, and train for at most 50 epochs, stopping early after 5 epochs without improvement in validation MSE. Each input window is a self-contained sample, so we can shuffle windows within the training set without giving the model access to future data.
+ 
+We will tune each pair separately with a random search of 20 configurations from Table~\ref{tab:hyperparameters}. We treat $N$ as especially important because \citet{rodikov2022} found that an LSTM generally does not beat HAR unless its input window is tuned. Finally, we will retrain the best configuration with 5 random seeds and report the mean and standard deviation of its test results. The LSTM and HAR will be evaluated on the same test hours, using the metrics defined in the Background section.
+
+\section{Model Architecture Figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{image.png}
+  \caption{LSTM Model Architecture for an $N$ hour input sequence}
+\end{figure}
+
+\section{Ethical Considerations}
+
+\paragraph{Data.} The data we obtained comes from a single provider. The FX market is decentralized, so the data we are given may not necessarily represent prices across the entire market, and any gaps or discrepancies in the feed will be carried into our realized volatility. We will track these problems, check that our use follows Dukascopy's terms, and make our code publicly visible instead of resharing the raw data. Our results will cover 3 highly liquid pairs, and we will not make claims that they hold the same for other currency pairs.
+
+\paragraph{Misuse.} Volatility forecasts estimate how much prices will shift, but not their given direction, so itself is not a trading signal. However, market users use these forecasts to price derivatives, plan and build trades, hedge portfolios~\citep{alexandridis2024}. If users underestimate future volatility, they may take excessive risks that exposes themselves and their respective clients to financial losses / instability.
+
+Additionally, average test error can hide times of poor performance in the market. \citet{alexandridis2024} says that forecast gains change with market conditions, and \citet{dautel2020} show that there can be a large difference between statistical performance and trading performance. Forecasts may be unreliable during market shocks, when users need reliable risk estimates the most. An LSTM model itself is harder to interpret than a linear model such as HAR~\citep{wang2024}, so users would have more difficulty deciding when to distrust the model.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\appendix
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\end{document}

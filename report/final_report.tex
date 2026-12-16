@@ -61,6 +61,7 @@
 \usepackage{xcolor}         % colors
 \usepackage{graphicx}
 \usepackage{float}
+\usepackage{amsmath}
 
 % Note. For the workshop paper template, both \title{} and \workshoptitle{} are required, with the former indicating the paper title shown in the title and the latter indicating the workshop title displayed in the footnote. 
 \title{Predicting Forex Volatility using LSTM}
@@ -89,7 +90,7 @@
 
 \begin{abstract}
 
-Volatility in the world of forex exchange (forex) market is a very crucial aspect in deciding whether a person should hold out a long position, or quickly cut their losses to avoid losing even more money. If the forex player is able to determine the rate of volatility in the next hour, then they would be able to make a better-informed decision on their forex position. This project researches on whether a compact long short-term memory (LSTM) network can come up with a system that improves the one-hour volatility forecasts over the statistical baselines for EUR/USD, USD/CAD, and USD/JPY, respectively. We plan to use the historical bid-price candles from Dukascopy from 2016-2025 and use a chronological training, validation, and test set to avoid any biases from having access to future data. Why LSTM? Since forex volatility is a time-series prediction problem, LSTM would make the "ideal" RNN model to use here due to its innate ability to maintain a memory state, whilst learning various patterns \& dependencies across various sequences in our dataset. The forecasts produced by LSTM will then be evaluated using mean squared error (MSE) on log-volatility, as well as supplementary variance-scale loss \& descriptive analysis across various test subgroups. This projects aims to be able to assess whether using this historical recurring sequence modeling (temporal modeling) with LSTM is able to add and provide useful information to the forex holders on the live, current foreign exchange market.
+Volatility in the world of forex exchange (forex) market is a very crucial aspect in deciding whether a person should hold out a long position, or quickly cut their losses to avoid losing even more money. If the forex player is able to determine the rate of volatility in the next hour, then they would be able to make a better-informed decision on their forex position. This project tests whether a compact long short-term memory (LSTM) network can improve next-hour log realized volatility forecasts over the linear HAR-D baseline for EUR/USD, USD/CAD, and USD/JPY. We build hourly realized volatility from Dukascopy one-minute bid candles for 2016--2025 and split the data chronologically, training on 2016--2023, tuning on 2024, and testing on 2025. A plain LSTM that predicts volatility directly beats HAR-D only on EUR/USD ($-1.8\%$ test MSE) and ties it on the other two pairs. A residual LSTM, which keeps the HAR-D forecast and learns to correct its errors, beats HAR-D on all three pairs and all five random seeds ($-2.5\%$ to $-3.2\%$ test MSE, DM $p < 10^{-4}$), with largest gains after sharp price moves. Removing HAR averages from the inputs makes the LSTM worse on every pair. We also find that correcting a known downward bias when converting log forecasts back to variance lowers the variance-scale loss by 12-14\% for every model, more than any difference between architectures. Our results suggest that an LSTM adds the most value as a complement to the linear baseline rather than as a replacement for it.
 
 \end{abstract}
 
@@ -145,36 +146,7 @@ QLIKE is a robust way to compare models when true volatility can only be estimat
 
 For the data, we plan to use Dukascopy as our data provider and use their one-minute bid-price candles from 2016-2025 for EUR/USD, USD/CAD, and USD/JPY forex pairs as our historical forex dataset. We will use the bid closing price as our actual price field. The reason why we are specifically using Dukascopy, and these forex pairs is because Dukascopy provides the historical price data with documented bar intervals and separate bid/ask prices, and these widely traded currency pairs will help us investigate the volatility forecasting performance on different currency pairs.
 
-To calculate the volatility of each forex pair, here is how we process the raw data entries into hourly log-realized volatility values that we can use:
-
-\paragraph{1. Per-minute Log Returns}
-
-\begin{equation}
-    r_m = \log P_m - \log P_{m-1}
-\end{equation}
-
-This helps us quantify $r_m$ (the relative price movement) given the logarithmic price ratio between two subsequent one-minute closing prices, $P_m$ and $P_{m-1}$.
-
-\paragraph{2. Hourly Realized Variance}
-
-We calculate the hourly realized variance by summing the squared minute returns within each hour:
-
-\begin{equation}
-    v_h = \sum_{m \in \mathcal{M}_h} r_m^2
-\end{equation}
-
-$\mathcal{M}_h$ represents the set of all valid one-minute return intervals within hour $h$, and $v_h$ is the hourly realized variance.
-
-\paragraph{3. Hourly Log Realized Volatility.}
-
-Finally, we obtain realized volatility by taking the square root of realized variance, followed by the natural logarithm:
-
-\begin{equation}
-    s_h = \sqrt{v_h}, \qquad y_h = \log s_h
-\end{equation}
-
-By taking the square root of the realized variance to get $s_h$, and then its natural log, we obtain $y_h$, the hourly log-realized volatility. With these datapoints, our LSTM model will receive a sequence of hourly features, including $y_h$, and learn to predict the future volatility of the given forex market ($y_{h+1}$)
-
+Using the 1-minute bid closing prices, we compute hourly realized volatility and log realized volatility $y_t$ following Equation~\eqref{eq:rv}, and use past hourly windows to predict $y_{t+1}$.
 
 \subsection{Preprocessing}
 
@@ -196,55 +168,132 @@ The reason why the dataset is split in this orientation (instead of, for example
 
 \section{Model Architecture}
 
-We will train a separate, compact LSTM~\citep{hochreiter1997} for each currency pair to predict the next hour's log realized volatility. We are keeping the model small because a simpler network can perform as well as a more complex one on noisy FX data~\citep{dautel2020}.
- 
-\paragraph{Input features.} Each input is a sequence covering the previous $N$ trading hours, written as $(\mathbf{x}_{t-N+1}, \dots, \mathbf{x}_t)$, so the input matrix has shape $N \times 7$. Each hourly vector $\mathbf{x}_i \in \mathbb{R}^7$ contains:
-\begin{itemize}
-  \item the log realized volatility $y_i$;
-  \item the three HAR averages $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, and $\bar{y}_i^{(504)}$;
-  \item the hourly log return $R_i = \sum_{j=1}^{M_i} r_{i,j}$, which keeps the direction of the price move that RV discards;
-  \item the hour of day, encoded as $\sin(2\pi\tau(i)/24)$ and $\cos(2\pi\tau(i)/24)$ so that 23:00 and 00:00 are close together.
-\end{itemize}
-The HAR averages give the LSTM at least the same information as the baseline, even when $N$ is shorter than the 504-hour monthly window. We will standardize the target and the first five features using the mean and standard deviation of the training set only.
- 
-\paragraph{Network.} The LSTM reads the sequence one hour at a time, starting from zero hidden and cell states:
-\begin{equation}
-  (\mathbf{h}_i, \mathbf{c}_i) = \mathrm{LSTM}(\mathbf{x}_i, \mathbf{h}_{i-1}, \mathbf{c}_{i-1}), \qquad i = t-N+1, \dots, t.
-\end{equation}
-We then apply dropout to the final hidden state $\mathbf{h}_t$ and pass it through one linear layer to get a single output:
-\begin{equation}
-  \hat{y}_{t+1} = \mathbf{w}^{\top} \mathrm{Dropout}(\mathbf{h}_t) + b.
-\end{equation}
-The output has no activation function because log RV can take any real value. Predictions are converted back to the original log RV scale before evaluation. With the starting configuration in Table~\ref{tab:hyperparameters}, the model has about 5,000 trainable parameters.
- 
+We will train a separate, compact LSTM~\citep{hochreiter1997} for each currency pair. Rather than predicting log RV directly, the LSTM will predict the error of the HAR-D baseline by first having a linear model capture the persistence and hour-of-day pattern of volatility, then having the LSTM learn the remaining nonlinear structure (Figure~\ref{fig:architecture}).
+
+\paragraph{Input features.} Each input covers the previous $N$ trading hours, $(\mathbf{x}_{t-N+1}, \dots, \mathbf{x}_t)$, giving an $N \times 7$ matrix whose features are listed in Table~\ref{tab:features}. The target and the first five features are standardized using training-set statistics, while sine and cosine are already bounded and left unscaled.
+
 \begin{table}[ht]
-  \caption{Proposed hyperparameters, final values will be selected using validation MSE.}
-  \label{tab:hyperparameters}
+  \caption{Input features for each hour $i$ of the window.}
+  \label{tab:features}
   \centering
-  \begin{tabular}{lll}
+  \small
+  \begin{tabular}{llcp{0.3\textwidth}}
     \toprule
-    Hyperparameter & Starting value & Search values \\
+    Feature & Definition & Count & Purpose \\
     \midrule
-    Input length $N$ (hours) & 48 & 12, 24, 48, 120 \\
-    Hidden size & 32 & 16, 32, 64 \\
-    LSTM layers & 1 & 1, 2 \\
-    Dropout rate & 0.1 & 0, 0.1, 0.3 \\
-    Learning rate & $10^{-3}$ & $10^{-4}$, $3 \times 10^{-4}$, $10^{-3}$ \\
+    Log realized volatility & $y_i$ & 1 & Current volatility level \\
+    HAR averages & $\bar{y}_i^{(24)}$, $\bar{y}_i^{(120)}$, $\bar{y}_i^{(504)}$ & 3 & Long-horizon history \\
+    Hourly log return & $R_i = \sum_{j=1}^{M_i} r_{i,j}$ & 1 & Price direction \\
+    Hour of day & $\sin$, $\cos$ of $2\pi\tau(i)/24$ & 2 & Daily cycle \\
     \bottomrule
   \end{tabular}
 \end{table}
- 
-\paragraph{Training.} We will train on the chronological training set described in the Data section, minimizing the mean squared error between $\hat{y}_{t+1}$ and the standardized log RV. We will use the Adam optimizer with a batch size of 256, clip gradients to a norm of 1, and train for at most 50 epochs, stopping early after 5 epochs without improvement in validation MSE. Each input window is a self-contained sample, so we can shuffle windows within the training set without giving the model access to future data.
- 
-We will tune each pair separately with a random search of 20 configurations from Table~\ref{tab:hyperparameters}. We treat $N$ as especially important because \citet{rodikov2022} found that an LSTM generally does not beat HAR unless its input window is tuned. Finally, we will retrain the best configuration with 5 random seeds and report the mean and standard deviation of its test results. The LSTM and HAR will be evaluated on the same test hours, using the metrics defined in the Background section.
 
-\section{Model Architecture Figure}
+\paragraph{Network.} Starting from zero hidden and cell states, the LSTM reads the window one hour at a time, $(\mathbf{h}_i, \mathbf{c}_i) = \mathrm{LSTM}(\mathbf{x}_i, \mathbf{h}_{i-1}, \mathbf{c}_{i-1})$ for $i = t-N+1, \dots, t$. Dropout and a linear layer map the final hidden state to a predicted residual, which is added to the HAR-D forecast $\hat{y}^{\mathrm{HAR}}_{t+1}$ from the Background section:
+\begin{equation}
+  \hat{r}_{t+1} = \mathbf{w}^{\top} \mathrm{Dropout}(\mathbf{h}_t) + b, \qquad
+  \hat{y}_{t+1} = \hat{y}^{\mathrm{HAR}}_{t+1} + \hat{r}_{t+1}.
+\end{equation}
+HAR-D will be fit once by ordinary least squares on the training set and then frozen. The output has no activation because log RV can take any real value, and $\hat{r}_{t+1}$ is unstandardized before the sum. The starting configuration in Table~\ref{tab:hyperparameters} has 5,281 trainable LSTM parameters, plus the 28 HAR-D coefficients.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{architecture.png}
+  \caption{Residual LSTM architecture for an $N$-hour input window. Each hour has 7 input features: the log realized volatility, three HAR averages, the hourly log return, and the hour of day encoded as sine and cosine. The LSTM reads the window one hour at a time, then dropout and a linear layer map the final hidden state to a predicted residual. The residual is added to the frozen HAR-D prediction to give the next hour's log RV forecast.}
+  \label{fig:architecture}
+\end{figure}
+
+\begin{table}[ht]
+  \caption{Hyperparameter search space and starting values.}
+  \label{tab:hyperparameters}
+  \centering
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    & Window $N$ (hours) & Hidden size & Layers & Dropout & Learning rate \\
+    \midrule
+    Starting value & 48 & 32 & 1 & 0.1 & $10^{-3}$ \\
+    Search values & 12, 24, 48, 120 & 16, 32, 64 & 1, 2 & 0, 0.1, 0.3 & $10^{-4}$, $3 \times 10^{-4}$, $10^{-3}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Training.} We will train the LSTM to minimize the mean squared error between its output and the standardized HAR-D residual $y_{t+1} - \hat{y}^{\mathrm{HAR}}_{t+1}$, using Adam with a batch size of 256, gradients clipped to a norm of 1, and at most 50 epochs with early stopping after 5 epochs without improvement in validation MSE. We will tune each pair with a random search of 20 configurations from Table~\ref{tab:hyperparameters}, selected by validation MSE of an LSTM that predicts log RV directly, and reuse the selected configuration for the residual model. We will then retrain the best configuration with 5 random seeds and report the mean and standard deviation of its test results, on the same test hours as HAR-D.
+
+\section{Results}
+\paragraph{Setup and main comparison.}
+All models are evaluated on identical locked 2025 test hours ($n = 5{,}707$ for EUR/USD, $5{,}825$ for USD/CAD, and $5{,}848$ for USD/JPY). We report log-RV MSE (matching training), QLIKE on $\hat{\sigma}^2 = \exp(2\hat{y})$ (robust to noisy volatility proxies~\citep{patton2011} and stricter on underestimates~\citep{wang2024}), and log-RV $R^2$, with 24-lag Bartlett HAC Diebold-Mariano (DM) tests on 5-seed ensembles against HAR-D. From the 20-trial validation search, all pairs chose hidden size $32$ and learning rate $10^{-3}$: EUR/USD selected $N = 48$, $2$ layers, dropout $0.1$ ($13{,}729$ LSTM parameters), while USD/CAD ($N = 24$) and USD/JPY ($N = 12$) selected $1$ layer and dropout $0.0$ ($5{,}281$ parameters each).
+
+Table~\ref{tab:main_results} shows that the Residual LSTM beats HAR-D on log-RV MSE on all three pairs and all 5/5 seeds ($-2.50\%$ EUR/USD, $-2.88\%$ USD/CAD, $-3.18\%$ USD/JPY; ensemble DM $p \leq 3.7\times 10^{-5}$) while also achieving the lowest 2024 validation MSE on every pair. On naive QLIKE, it beats HAR-D on 5/5 seeds for USD/CAD ($-3.49\%$, $p = 0.032$) and USD/JPY ($-2.41\%$, $p = 0.0044$), and ties on EUR/USD ($p = 0.68$). In contrast, the Direct LSTM beats HAR-D on EUR/USD ($-1.81\%$ MSE) but ties or trails on USD/CAD and USD/JPY ($p \geq 0.86$), and dropping the HAR averages (No-HAR LSTM) worsens MSE relative to Direct LSTM on every pair (DM $p < 0.03$).
+
+\paragraph{Subgroups, QLIKE bias correction, and 5-minute RV.}
+Figure~\ref{fig:ablation_c} decomposes ensemble MSE changes versus HAR-D by UTC trading session and prior-hour signed return $R_t$ (using zero-masked chronological HAC DM tests). The Direct LSTM loses in quiet Asian and Rollover hours ($+1.8\%$ to $+6.0\%$), whereas the Residual LSTM beats HAR-D in all 15 session cells and all 9 return buckets, with the largest gains after sharp moves (up to $-6.9\%$ on USD/JPY drops, $p = 0.0049$). Because MSE on log RV underestimates $\mathbb{E}[\mathrm{RV}^2]$ under naive $\exp(2\hat{y})$, Figure~\ref{fig:qlike_bias} applies strictly train-only Gaussian ($\exp(2\,\mathrm{MSE}_{\mathrm{train}})$) and Duan smearing~\citep{duan1983} ($\mathrm{mean}_{\mathrm{train}}(\exp(2(y_{\mathrm{train}} - \hat{y}_{\mathrm{train}})))$) scale factors that leave MSE unchanged. Exact Duan smearing ($1.23\times$--$1.35\times$) cuts test QLIKE by 11.8\%--13.6\% on every model and pair (all DM $p < 6\times 10^{-4}$), with Residual LSTM + Duan smearing beating HAR-D + Duan smearing on all three pairs (USD/CAD $p = 0.014$). Finally, recomputing hourly RV from 12 5-minute returns~\citep{liu2015} raises baseline MSE across pairs but preserves the Direct LSTM ranking: it still wins on EUR/USD ($-1.82\%$ MSE, $p = 0.0074$), trails on USD/CAD ($+0.70\%$, $p = 0.52$), and slightly edges HAR-D on USD/JPY MSE ($-0.79\%$, $p = 0.080$) while trailing on QLIKE ($+1.24\%$).
+
+\begin{table}[H]
+  \caption{Validation (2024) and test (2025) performance for HAR-D, Residual LSTM, Direct LSTM (no HAR-D base), and No-HAR LSTM (no HAR average inputs). Neural rows report 5-seed mean $\pm$ std, 5-seed ensemble MSE (DM $p$-value vs.\ HAR-D), naive QLIKE, and mean $R^2$; bold marks the best value per metric and pair.}
+  \label{tab:main_results}
+  \centering
+  \renewcommand{\arraystretch}{0.92}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llccccc}
+    \toprule
+    Pair & Model & Val MSE & Test MSE (5-seed) & Ens.\ MSE ($p$ vs.\ HAR-D) & Test QLIKE (5-seed) & Test $R^2$ \\
+    \midrule
+    EUR/USD & HAR-D         & 0.0834 & 0.0807 & --- & 0.3205 & 0.674 \\
+            & Residual LSTM & \textbf{0.0785} & \textbf{0.0787 $\pm$ 0.0007} & \textbf{0.0776} ($2.0\times 10^{-5}$) & 0.3206 $\pm$ 0.0062 & \textbf{0.682} \\
+            & Direct LSTM   & 0.0809 & 0.0792 $\pm$ 0.0005 & 0.0782 ($0.0026$) & \textbf{0.3128 $\pm$ 0.0031} & 0.680 \\
+            & No-HAR LSTM   & 0.0813 & 0.0799 $\pm$ 0.0007 & 0.0789 ($0.027$)  & 0.3240 $\pm$ 0.0064 & 0.677 \\
+    \midrule
+    USD/CAD & HAR-D         & 0.0668 & 0.0729 & --- & 0.2946 & 0.717 \\
+            & Residual LSTM & \textbf{0.0654} & \textbf{0.0708 $\pm$ 0.0006} & \textbf{0.0706} ($3.7\times 10^{-5}$) & \textbf{0.2843 $\pm$ 0.0065} & \textbf{0.725} \\
+            & Direct LSTM   & 0.0696 & 0.0739 $\pm$ 0.0007 & 0.0727 ($0.86$) & 0.2999 $\pm$ 0.0061 & 0.713 \\
+            & No-HAR LSTM   & 0.0701 & 0.0746 $\pm$ 0.0008 & 0.0736 ($0.41$) & 0.2968 $\pm$ 0.0037 & 0.710 \\
+    \midrule
+    USD/JPY & HAR-D         & 0.1139 & 0.0829 & --- & 0.2994 & 0.605 \\
+            & Residual LSTM & \textbf{0.1074} & \textbf{0.0803 $\pm$ 0.0005} & \textbf{0.0798} ($3.3\times 10^{-9}$) & \textbf{0.2922 $\pm$ 0.0025} & \textbf{0.618} \\
+            & Direct LSTM   & 0.1112 & 0.0839 $\pm$ 0.0002 & 0.0830 ($0.98$) & 0.3069 $\pm$ 0.0022 & 0.601 \\
+            & No-HAR LSTM   & 0.1130 & 0.0868 $\pm$ 0.0008 & 0.0860 ($1.4\times 10^{-4}$) & 0.3290 $\pm$ 0.0064 & 0.587 \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.8\textwidth]{image.png}
-  \caption{LSTM Model Architecture for an $N$ hour input sequence}
+  \includegraphics[width=0.70\textwidth]{ablation_c_regime_leverage.png}
+  \caption{2025 test MSE change vs.\ HAR-D (negative is better) for 5-seed Direct LSTM (blue) and Residual LSTM (teal) ensembles across five UTC sessions (top) and three prior-return $R_t$ buckets (bottom). Direct LSTM loses in quiet Asian/Rollover hours, while Residual LSTM beats HAR-D in all 15 session cells and all 9 return buckets.}
+  \label{fig:ablation_c}
 \end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{qlike_bias_correction.png}
+  \caption{2025 test QLIKE (lower is better) for HAR-D, 5-seed Direct LSTM, and 5-seed Residual LSTM under naive $\exp(2\hat{y})$ (gray), train-only Gaussian correction (blue), and exact Duan smearing (teal). Duan smearing cuts QLIKE by 11.8\%--13.6\% across all models, with Residual LSTM plus Duan beating HAR-D plus Duan on every pair.}
+  \label{fig:qlike_bias}
+\end{figure}
+
+\section{Discussion}
+
+\paragraph{Residual learning outperforms a standalone LSTM.}
+The gap between the Direct LSTM and Residual LSTM in Table~\ref{tab:main_results} and Figure~\ref{fig:ablation_c} highlights complementary strengths of linear and recurrent models. HAR-D's 23 hour-of-day dummy variables capture sharp, repeating liquidity shifts at exact UTC hours, whereas a compact LSTM given smooth sine/cosine clock features blurs those boundaries and underperforms HAR-D during quiet Asian (00--06 UTC) and thin Rollover (20--23 UTC) hours. Conversely, HAR-D is strictly linear and discards return direction, so it cannot react asymmetrically to large price moves. Predicting the HAR-D residual lets the linear baseline anchor the predictable diurnal cycle while freeing the LSTM's $5{,}281$--$13{,}729$ parameters to focus on nonlinear shock dynamics—eliminating all quiet-hour losses (15/15 session wins) while preserving large-return gains (9/9 prior-return wins). One notable trade-off appears on EUR/USD, where the deeper two-layer Direct LSTM still edges out the Residual LSTM on QLIKE and during the active London--New York overlap; on the deepest pair during peak trading, relaxing the frozen linear anchor allows slightly sharper adaptation, whereas residual learning provides far greater reliability across pairs and sessions.
+
+\paragraph{Role of multi-horizon features and window length.}
+Removing the 24-, 120-, and 504-hour averages (No-HAR LSTM) degraded MSE on every pair, confirming that compact recurrent models over short windows ($N \in \{12, 24, 48\}$) do not automatically reconstruct month-long volatility memory from raw hourly histories. Likewise, validation selected a deeper 48-hour model only for EUR/USD and single-layer, shorter-window models for USD/CAD ($N = 24$) and USD/JPY ($N = 12$). On noisier pairs, extra recurrent depth and longer lookbacks appear to add estimation variance faster than usable signal, consistent with prior evidence that compact architectures match or beat larger ones on FX series~\citep{dautel2020}.
+
+\paragraph{Variance-scale bias correction versus model complexity.}
+A striking practical finding in Figure~\ref{fig:qlike_bias} is that correcting Jensen's inequality via train-only Duan smearing cuts test QLIKE by 11.8\%--13.6\%—roughly four times larger than the QLIKE difference between HAR-D and any LSTM architecture. Exact Duan smearing ($1.23\times$--$1.35\times$) also beats the Gaussian correction ($1.16\times$--$1.20\times$) on every pair and model, reflecting the right-skewed, heavy-tailed distribution of hourly FX log-RV residuals. For risk-sensitive applications where under-predicting variance is costly, properly inverting the log transformation matters at least as much as model architecture. At the same time, while the Residual LSTM's 2.5\%--3.2\% MSE gains are statistically decisive, the absolute $R^2$ lift is modest ($0.008$--$0.013$), echoing earlier findings that statistical improvements in FX do not automatically guarantee proportional trading or hedging gains~\citep{dautel2020, alexandridis2024}.
+
+\section{Limitations}
+
+\paragraph{Unscheduled exogenous shocks.}
+Both HAR-D and the Residual LSTM rely solely on past prices and therefore fail during sudden, unscheduled macro shocks—a limitation shared by all purely backward-looking volatility models. For example, during the April 2, 2025 U.S.\ tariff announcement at 20:00 UTC (thin rollover liquidity), EUR/USD realized volatility jumped roughly $15\times$ in a single hour, causing severe underestimation across all models. Addressing this requires exogenous information unavailable in price history, such as scheduled macroeconomic release calendars (e.g., central-bank decisions and inflation prints), news sentiment, or forward-looking option-implied volatility~\citep{olsen2025}.
+
+\paragraph{Regime non-stationarity and static calibration.}
+All models and Duan smearing factors are fit once on 2016--2023 and kept frozen throughout 2024--2025. Because FX volatility regimes shift substantially across interest-rate and central-bank intervention cycles—evident in USD/JPY, where HAR-D MSE fell from $0.1139$ in turbulent 2024 to $0.0829$ in calmer 2025—static weights and a fixed smearing constant can drift out of calibration during structural breaks. Rolling- or expanding-window retraining, paired with exponentially weighted smearing factors, would let both the forecasts and variance calibration adapt to changing regimes.
+
+\paragraph{Modeling scope and evaluation boundaries.}
+Three design choices narrow the scope of our conclusions. First, hyperparameters were tuned on the Direct LSTM and reused for the Residual LSTM without residual-specific tuning, so the residual gains reported here may be conservative; tuning the residual architecture directly or training end-to-end with QLIKE loss is a natural extension. Second, each currency pair is modeled independently from a single broker's bid-only feed, omitting cross-pair volatility spillovers~\citep{liao2021}, bid--ask spreads, and order-book liquidity. Finally, our evaluation is purely statistical (MSE, QLIKE, $R^2$) and covers three major USD pairs; extending to multi-pair models, less liquid crosses, and downstream risk benchmarks such as Value-at-Risk or option delta-hedging would test whether these statistical gains hold in practice.
+
 
 \section{Ethical Considerations}
 
@@ -253,6 +302,12 @@ We will tune each pair separately with a random search of 20 configurations from
 \paragraph{Misuse.} Volatility forecasts estimate how much prices will shift, but not their given direction, so itself is not a trading signal. However, market users use these forecasts to price derivatives, plan and build trades, hedge portfolios~\citep{alexandridis2024}. If users underestimate future volatility, they may take excessive risks that exposes themselves and their respective clients to financial losses / instability.
 
 Additionally, average test error can hide times of poor performance in the market. \citet{alexandridis2024} says that forecast gains change with market conditions, and \citet{dautel2020} show that there can be a large difference between statistical performance and trading performance. Forecasts may be unreliable during market shocks, when users need reliable risk estimates the most. An LSTM model itself is harder to interpret than a linear model such as HAR~\citep{wang2024}, so users would have more difficulty deciding when to distrust the model.
+
+\section{Conclusion}
+
+We evaluated compact LSTMs against an hourly HAR-D baseline for next-hour log realized volatility forecasting across EUR/USD, USD/CAD, and USD/JPY over 2016--2025. While a standalone Direct LSTM beat HAR-D consistently only on EUR/USD, a Residual LSTM anchored on HAR-D outperformed HAR-D on log-RV MSE across all three pairs, all five random seeds ($-2.50\%$ to $-3.18\%$, ensemble DM $p \leq 3.7\times 10^{-5}$), and every trading session and prior-return subgroup. Finally, strictly train-only Duan smearing reduced 2025 test QLIKE by 11.8\%--13.6\% across all models and made Residual LSTM beat HAR-D on QLIKE for every pair, showing that pairing linear diurnal structure, compact nonlinear residual learning, and bias-corrected variance inversion delivers reliable intraday FX volatility forecasts.
+
+\newpage
 
 \bibliographystyle{plainnat}
 \bibliography{references}

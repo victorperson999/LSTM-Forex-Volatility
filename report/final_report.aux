@@ -41,24 +41,52 @@
 \@writefile{toc}{\contentsline {paragraph}{Our contribution.}{3}{section*.9}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {3}Data}{3}{section.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Dataset \& Target Construction}{3}{subsection.3.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{1. Per-minute Log Returns}{3}{section*.10}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{2. Hourly Realized Variance}{3}{section*.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Preprocessing}{3}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Dataset split}{3}{subsection.3.3}\protected@file@percent }
 \citation{hochreiter1997}
-\citation{dautel2020}
-\@writefile{toc}{\contentsline {paragraph}{3. Hourly Log Realized Volatility.}{4}{section*.12}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Preprocessing}{4}{subsection.3.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Dataset split}{4}{subsection.3.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {4}Model Architecture}{4}{section.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Input features.}{4}{section*.13}\protected@file@percent }
-\citation{rodikov2022}
-\@writefile{toc}{\contentsline {paragraph}{Network.}{5}{section*.14}\protected@file@percent }
-\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Proposed hyperparameters, final values will be selected using validation MSE.}}{5}{table.1}\protected@file@percent }
-\newlabel{tab:hyperparameters}{{1}{5}{Proposed hyperparameters, final values will be selected using validation MSE}{table.1}{}}
-\@writefile{toc}{\contentsline {paragraph}{Training.}{5}{section*.15}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Input features.}{4}{section*.10}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Input features for each hour $i$ of the window.}}{4}{table.1}\protected@file@percent }
+\newlabel{tab:features}{{1}{4}{Input features for each hour $i$ of the window}{table.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Network.}{4}{section*.11}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Hyperparameter search space and starting values.}}{4}{table.2}\protected@file@percent }
+\newlabel{tab:hyperparameters}{{2}{4}{Hyperparameter search space and starting values}{table.2}{}}
+\citation{patton2011}
+\citation{wang2024}
+\citation{duan1983}
+\citation{liu2015}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Residual LSTM architecture for an $N$-hour input window. Each hour has 7 input features: the log realized volatility, three HAR averages, the hourly log return, and the hour of day encoded as sine and cosine. The LSTM reads the window one hour at a time, then dropout and a linear layer map the final hidden state to a predicted residual. The residual is added to the frozen HAR-D prediction to give the next hour's log RV forecast.}}{5}{figure.1}\protected@file@percent }
+\newlabel{fig:architecture}{{1}{5}{Residual LSTM architecture for an $N$-hour input window. Each hour has 7 input features: the log realized volatility, three HAR averages, the hourly log return, and the hour of day encoded as sine and cosine. The LSTM reads the window one hour at a time, then dropout and a linear layer map the final hidden state to a predicted residual. The residual is added to the frozen HAR-D prediction to give the next hour's log RV forecast}{figure.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Training.}{5}{section*.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Results}{5}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Setup and main comparison.}{5}{section*.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Subgroups, QLIKE bias correction, and 5-minute RV.}{5}{section*.14}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Validation (2024) and test (2025) performance for HAR-D, Residual LSTM, Direct LSTM (no HAR-D base), and No-HAR LSTM (no HAR average inputs). Neural rows report 5-seed mean $\pm $ std, 5-seed ensemble MSE (DM $p$-value vs.\ HAR-D), naive QLIKE, and mean $R^2$; bold marks the best value per metric and pair.}}{6}{table.3}\protected@file@percent }
+\newlabel{tab:main_results}{{3}{6}{Validation (2024) and test (2025) performance for HAR-D, Residual LSTM, Direct LSTM (no HAR-D base), and No-HAR LSTM (no HAR average inputs). Neural rows report 5-seed mean $\pm $ std, 5-seed ensemble MSE (DM $p$-value vs.\ HAR-D), naive QLIKE, and mean $R^2$; bold marks the best value per metric and pair}{table.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces 2025 test MSE change vs.\ HAR-D (negative is better) for 5-seed Direct LSTM (blue) and Residual LSTM (teal) ensembles across five UTC sessions (top) and three prior-return $R_t$ buckets (bottom). Direct LSTM loses in quiet Asian/Rollover hours, while Residual LSTM beats HAR-D in all 15 session cells and all 9 return buckets.}}{6}{figure.2}\protected@file@percent }
+\newlabel{fig:ablation_c}{{2}{6}{2025 test MSE change vs.\ HAR-D (negative is better) for 5-seed Direct LSTM (blue) and Residual LSTM (teal) ensembles across five UTC sessions (top) and three prior-return $R_t$ buckets (bottom). Direct LSTM loses in quiet Asian/Rollover hours, while Residual LSTM beats HAR-D in all 15 session cells and all 9 return buckets}{figure.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces 2025 test QLIKE (lower is better) for HAR-D, 5-seed Direct LSTM, and 5-seed Residual LSTM under naive $\exp (2\hat  {y})$ (gray), train-only Gaussian correction (blue), and exact Duan smearing (teal). Duan smearing cuts QLIKE by 11.8\%--13.6\% across all models, with Residual LSTM plus Duan beating HAR-D plus Duan on every pair.}}{6}{figure.3}\protected@file@percent }
+\newlabel{fig:qlike_bias}{{3}{6}{2025 test QLIKE (lower is better) for HAR-D, 5-seed Direct LSTM, and 5-seed Residual LSTM under naive $\exp (2\hat {y})$ (gray), train-only Gaussian correction (blue), and exact Duan smearing (teal). Duan smearing cuts QLIKE by 11.8\%--13.6\% across all models, with Residual LSTM plus Duan beating HAR-D plus Duan on every pair}{figure.3}{}}
+\citation{dautel2020}
+\citation{dautel2020,alexandridis2024}
+\citation{olsen2025}
+\citation{liao2021}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion}{7}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Residual learning outperforms a standalone LSTM.}{7}{section*.15}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Role of multi-horizon features and window length.}{7}{section*.16}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Variance-scale bias correction versus model complexity.}{7}{section*.17}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Limitations}{7}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Unscheduled exogenous shocks.}{7}{section*.18}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Regime non-stationarity and static calibration.}{7}{section*.19}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Modeling scope and evaluation boundaries.}{7}{section*.20}\protected@file@percent }
 \citation{alexandridis2024}
 \citation{alexandridis2024}
 \citation{dautel2020}
 \citation{wang2024}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Ethical Considerations}{8}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Data.}{8}{section*.21}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Misuse.}{8}{section*.22}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9}Conclusion}{8}{section.9}\protected@file@percent }
 \bibstyle{plainnat}
 \bibdata{references}
 \bibcite{alexandridis2024}{{1}{2024}{{Alexandridis et~al.}}{{Alexandridis, Panopoulou, and Souropanis}}}
@@ -67,19 +95,15 @@
 \bibcite{christensen2023}{{4}{2023}{{Christensen et~al.}}{{Christensen, Siggaard, and Veliyev}}}
 \bibcite{corsi2009}{{5}{2009}{{Corsi}}{{}}}
 \bibcite{dautel2020}{{6}{2020}{{Dautel et~al.}}{{Dautel, H{\"a}rdle, Lessmann, and Seow}}}
-\@writefile{toc}{\contentsline {section}{\numberline {5}Model Architecture Figure}{6}{section.5}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces LSTM Model Architecture for an $N$ hour input sequence}}{6}{figure.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {6}Ethical Considerations}{6}{section.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Data.}{6}{section*.16}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Misuse.}{6}{section*.17}\protected@file@percent }
-\bibcite{hochreiter1997}{{7}{1997}{{Hochreiter and Schmidhuber}}{{}}}
-\bibcite{islam2020}{{8}{2020}{{Islam et~al.}}{{Islam, Hossain, Rahman, Hossain, and Andersson}}}
-\bibcite{liao2021}{{9}{2021}{{Liao et~al.}}{{Liao, Chen, and Ni}}}
-\bibcite{liu2015}{{10}{2015}{{Liu et~al.}}{{Liu, Patton, and Sheppard}}}
-\bibcite{olsen2025}{{11}{2025}{{Olsen et~al.}}{{Olsen, Djupsk{\r a}s, de~Lange, and Risstad}}}
-\bibcite{patton2011}{{12}{2011}{{Patton}}{{}}}
-\bibcite{rodikov2022}{{13}{2022}{{Rodikov and Antulov-Fantulin}}{{}}}
-\bibcite{rossi2013}{{14}{2013}{{Rossi}}{{}}}
-\bibcite{wang2024}{{15}{2024}{{Wang and Lu}}{{}}}
-\bibcite{zhang2024}{{16}{2024}{{Zhang et~al.}}{{Zhang, Zhang, Cucuringu, and Qian}}}
-\gdef \@abspage@last{7}
+\bibcite{duan1983}{{7}{1983}{{Duan}}{{}}}
+\bibcite{hochreiter1997}{{8}{1997}{{Hochreiter and Schmidhuber}}{{}}}
+\bibcite{islam2020}{{9}{2020}{{Islam et~al.}}{{Islam, Hossain, Rahman, Hossain, and Andersson}}}
+\bibcite{liao2021}{{10}{2021}{{Liao et~al.}}{{Liao, Chen, and Ni}}}
+\bibcite{liu2015}{{11}{2015}{{Liu et~al.}}{{Liu, Patton, and Sheppard}}}
+\bibcite{olsen2025}{{12}{2025}{{Olsen et~al.}}{{Olsen, Djupsk{\r a}s, de~Lange, and Risstad}}}
+\bibcite{patton2011}{{13}{2011}{{Patton}}{{}}}
+\bibcite{rodikov2022}{{14}{2022}{{Rodikov and Antulov-Fantulin}}{{}}}
+\bibcite{rossi2013}{{15}{2013}{{Rossi}}{{}}}
+\bibcite{wang2024}{{16}{2024}{{Wang and Lu}}{{}}}
+\bibcite{zhang2024}{{17}{2024}{{Zhang et~al.}}{{Zhang, Zhang, Cucuringu, and Qian}}}
+\gdef \@abspage@last{9}

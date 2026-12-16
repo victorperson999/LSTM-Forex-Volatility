@@ -129,11 +129,13 @@ def train_single_lstm(
     device: torch.device | None = None,
     eval_test: bool = False,
     verbose: bool = True,
+    return_val_preds: bool = False,
 ) -> dict[str, Any]:
     """Train one compact LSTM on chronological train/val split with early stopping.
 
     Restores `copy.deepcopy(model.state_dict())` from the best validation-MSE epoch.
-    Test set is NEVER touched unless `eval_test=True`.
+    Test set is NEVER touched unless `eval_test=True`. With `return_val_preds=True` the
+    best-epoch validation predictions are returned under `_val_preds` (pop before saving).
     """
     t0 = time.monotonic()
     set_seed(seed)
@@ -240,6 +242,8 @@ def train_single_lstm(
         "val_metrics": final_val_metrics,
         "history": history,
     }
+    if return_val_preds:
+        result["_val_preds"] = best_val_preds
 
     if eval_test:
         test_ds = VolatilityWindowDataset(

@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 import torch
 
+from fx_vol.ablation import make_no_har_data, make_residual_data
 from fx_vol.config import MIN_LOCKED_TARGET_IDX, SEARCH_SPACE
 from fx_vol.data.dataset import (
     VolatilityWindowDataset,
@@ -169,6 +170,31 @@ def test_preprocess_filters_incomplete_zero_rv_and_conflicts() -> None:
         aggregate_minutes_to_hourly(bad)
 
 
+def test_preprocess_5min_rv_sampling_same_hours_and_exact_rv() -> None:
+    raw = _make_synthetic_minutes("2024-01-02 00:00:00", n_hours=3, seed=11)
+    # Hour 1 is incomplete, so it must be dropped at every sampling interval
+    raw = raw[raw["open_time"] != pd.Timestamp("2024-01-02 01:30:00+00:00")].reset_index(drop=True)
+
+    h1, _ = aggregate_minutes_to_hourly(raw)
+    h5, diag5 = aggregate_minutes_to_hourly(raw, rv_sampling_minutes=5)
+    assert diag5["rv_sampling_minutes"] == 5
+    assert list(h5["hour_start"]) == list(h1["hour_start"])
+    np.testing.assert_allclose(h5["ret_1h"], h1["ret_1h"], rtol=1e-12)
+
+    # Independent RV5: log close prices on the clock-aligned 5-minute grid hh:00, hh:05 .. hh+1:00
+    close_by_close_time = pd.Series(
+        raw["close"].to_numpy(), index=raw["open_time"] + pd.Timedelta(minutes=1)
+    )
+    for row in h5.itertuples():
+        grid = pd.date_range(row.hour_start, periods=13, freq="5min")
+        lp = np.log(close_by_close_time.loc[grid].to_numpy())
+        assert row.rv_sq == pytest.approx(float(np.sum(np.diff(lp) ** 2)), rel=1e-10)
+        assert row.y == pytest.approx(0.5 * np.log(row.rv_sq), rel=1e-12)
+
+    with pytest.raises(ValueError, match="must divide 60"):
+        aggregate_minutes_to_hourly(raw, rv_sampling_minutes=7)
+
+
 def test_metrics_qlike_asymmetry_and_stability() -> None:
     y = np.array([-6.0, -5.5, -7.0])
     assert mse_log_rv(y, y) == pytest.approx(0.0)
@@ -301,3 +327,35 @@ def test_end_to_end_multiyear_alignment_no_leakage_and_smoke_train(tmp_path: Pat
     # Confirm exact same target timestamps between HAR and LSTM
     locked_test = get_locked_split_indices(prepared.df, "test")
     assert np.array_equal(locked_test, prepared.test_end_indices)
+
+    # Ablation A (No-HAR): inputs keep only [y, ret_1h, hour_sin, hour_cos]; targets untouched
+    no_har = make_no_har_data(prepared)
+    assert no_har.x_std.shape == (prepared.x_std.shape[0], 4)
+    assert torch.equal(no_har.x_std, prepared.x_std[:, [0, 4, 5, 6]])
+    assert torch.equal(no_har.y_std, prepared.y_std)
+    smoke_cfg = LSTMConfig(seq_len=12, hidden_size=8, num_layers=1, dropout=0.0, max_epochs=1)
+    res_nh = train_single_lstm(
+        no_har, smoke_cfg, seed=0, device=torch.device("cpu"), eval_test=True, verbose=False
+    )
+    assert res_nh["param_count"]["by_parameter"]["lstm.weight_ih_l0"] == 4 * 8 * 4
+
+    # Ablation A (Residual): target = y - HAR-D (train-only fit); y_hat = HAR-D + residual
+    resid, har_next = make_residual_data(prepared)
+    all_splits = (prepared.train_end_indices, prepared.val_end_indices, prepared.test_end_indices)
+    for split_idx in all_splits:
+        tgt = split_idx + 1
+        assert np.allclose(har_next[tgt], har.predict(prepared.df, split_idx), atol=1e-12)
+        assert np.allclose(resid.y_raw[tgt] + har_next[tgt], prepared.y_raw[tgt], atol=1e-12)
+    train_std = resid.y_std[torch.as_tensor(prepared.train_end_indices + 1)].double()
+    assert float(train_std.mean()) == pytest.approx(0.0, abs=1e-5)
+    assert float(train_std.std(unbiased=False)) == pytest.approx(1.0, abs=1e-5)
+    res_r = train_single_lstm(
+        resid, smoke_cfg, seed=0, device=torch.device("cpu"), eval_test=True, verbose=False,
+        return_val_preds=True,
+    )
+    # Residual-scale MSE equals final-scale MSE of HAR-D + residual forecast
+    val_tgt = prepared.val_end_indices + 1
+    final_val = res_r["_val_preds"] + har_next[val_tgt]
+    assert res_r["val_metrics"]["mse"] == pytest.approx(
+        mse_log_rv(prepared.y_raw[val_tgt], final_val), rel=1e-9
+    )

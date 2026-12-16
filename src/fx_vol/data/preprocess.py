@@ -57,17 +57,27 @@ def load_raw_pair_data(
 
 def aggregate_minutes_to_hourly(
     raw_df: pd.DataFrame,
+    *,
+    rv_sampling_minutes: int = 1,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Validate 1-minute candles and aggregate into valid hourly log-RV rows.
 
+    `rv_sampling_minutes` (a divisor of 60) sets the return interval used for RV: with k > 1,
+    each retained hour's 60 consecutive 1-minute returns are summed into 60 / k clock-aligned
+    k-minute returns before squaring. Hour selection (exactly 60 valid 1-minute returns) is
+    unchanged, so every k keeps the identical set of hours and timestamps.
+
     Returns (hourly_df, diagnostics) with raw unscaled features and HAR rolling means.
     """
+    if rv_sampling_minutes < 1 or 60 % rv_sampling_minutes != 0:
+        raise ValueError(f"rv_sampling_minutes must divide 60, got {rv_sampling_minutes}")
     missing_cols = [c for c in REQUIRED_RAW_COLS if c not in raw_df.columns]
     if missing_cols:
         raise ValueError(f"Raw DataFrame missing required columns: {missing_cols}")
 
     diag: dict[str, Any] = {
         "raw_candle_count": int(len(raw_df)),
+        "rv_sampling_minutes": int(rv_sampling_minutes),
     }
 
     df = raw_df.loc[:, list(REQUIRED_RAW_COLS)].copy()
@@ -150,6 +160,15 @@ def aggregate_minutes_to_hourly(
         )
         .reset_index()
     )
+    if rv_sampling_minutes > 1:
+        # A candle opening at minute m carries the return from price(m) to price(m + 1), so
+        # bucket m // k groups returns into clock-aligned k-minute intervals within the hour.
+        ret_minute = df.loc[valid_ret_mask, "open_time"].dt.minute.to_numpy()
+        ret_df["bucket"] = ret_minute // rv_sampling_minutes
+        bucket_ret = ret_df.groupby(["hour_start", "bucket"], sort=True)["r"].sum()
+        rv_sq_k = (bucket_ret**2).groupby(level="hour_start").sum()
+        hourly_all["rv_sq"] = rv_sq_k.reindex(hourly_all["hour_start"]).to_numpy()
+
     hourly_all["hour_start"] = pd.to_datetime(hourly_all["hour_start"], utc=True).dt.as_unit("s")
     hourly_all["tau"] = hourly_all["hour_start"].dt.hour.astype(np.int64)
 
@@ -262,10 +281,11 @@ def preprocess_pair(
     raw_root: Path = DATA_RAW_DIR,
     processed_root: Path = DATA_PROCESSED_DIR,
     years: tuple[int, ...] = ALL_YEARS,
+    rv_sampling_minutes: int = 1,
 ) -> tuple[Path, Path]:
     """Run full preprocessing for one currency pair and write Parquet + meta JSON."""
     raw_df = load_raw_pair_data(symbol, raw_root=raw_root, years=years)
-    hourly_df, diag = aggregate_minutes_to_hourly(raw_df)
+    hourly_df, diag = aggregate_minutes_to_hourly(raw_df, rv_sampling_minutes=rv_sampling_minutes)
     scaler = fit_train_scaler(hourly_df)
     split_summary = compute_split_summary(hourly_df)
 
@@ -279,6 +299,7 @@ def preprocess_pair(
         "symbol": symbol,
         "years": list(years),
         "min_locked_target_idx": MIN_LOCKED_TARGET_IDX,
+        "rv_sampling_minutes": int(rv_sampling_minutes),
         "scaler_fit_rule": f"hour_start.year <= {TRAIN_END_YEAR} and all scaled features non-NaN",
         "scaler": scaler,
         "target_scaler": scaler["y"],
@@ -305,13 +326,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--raw-dir", type=Path, default=DATA_RAW_DIR)
     parser.add_argument("--processed-dir", type=Path, default=DATA_PROCESSED_DIR)
+    parser.add_argument(
+        "--rv-sampling-minutes",
+        type=int,
+        default=1,
+        help="Return interval in minutes for hourly RV (must divide 60; default 1).",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     for symbol in args.pairs:
-        preprocess_pair(symbol, raw_root=args.raw_dir, processed_root=args.processed_dir)
+        preprocess_pair(
+            symbol,
+            raw_root=args.raw_dir,
+            processed_root=args.processed_dir,
+            rv_sampling_minutes=args.rv_sampling_minutes,
+        )
 
 
 if __name__ == "__main__":

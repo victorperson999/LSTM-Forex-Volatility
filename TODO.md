@@ -49,17 +49,17 @@ Keep the proposal's core HAR-D vs. compact LSTM table as the main result, and ad
 
 ## 3. Final Repository README Checklist (Course Rubric)
 
-Update `README.md` so every required rubric component is complete:
+`README.md` has been formatted to match every required rubric section:
 
-- [ ] Introduction stating the deep learning model being built
-- [ ] Embed updated **Model Architecture Figure** (`figures/model_architecture.png`, all 7 inputs + output clearly labeled)
-- [ ] Parameter count & layer-by-layer breakdown *(exact counts live in `results/final/{PAIR}/summary.json` and `TRAINING_PROCESS.md`; copy into final submission `README.md`)*
-- [ ] Embed **2 real test-set examples** (`figures/test_case_studies.png`, 1 successful + 1 unsuccessful)
-- [ ] Data source, summary statistics, transformations, and chronological split justification *(full stats in `DATA_SOURCES.md` and `data/processed/*_meta.json`)*
-- [ ] Embed **training curve** of the final model (`figures/training_curves.png`) + hyperparameter tuning summary (`figures/window_sensitivity.png`)
-- [ ] Quantitative + qualitative results and justification for why performance is reasonable
-- [ ] **Ethical Considerations** section (misuse, single-provider & shock-period limitations)
-- [ ] **Authors & Work Split** section (who did what across the project)
+- [x] Introduction stating the deep learning model being built
+- [x] Embed updated **Model Architecture Figure** (`figures/model_architecture.png`, all 7 inputs + output clearly labeled)
+- [x] Parameter count & layer-by-layer breakdown (`5,281` / `13,729` vs `28` HAR-D)
+- [x] Embed **2 real test-set examples** (`figures/test_case_studies.png`, 1 successful + 1 unsuccessful)
+- [x] Data source, summary statistics, transformations, and chronological split justification
+- [x] Embed **training curve** of the final model (`figures/training_curves.png`) + hyperparameter tuning summary (`figures/window_sensitivity.png`)
+- [x] Quantitative + qualitative results (`figures/har_vs_lstm_results.png`, `figures/session_regime_breakdown.png`) and justification for why performance is reasonable
+- [x] **Ethical Considerations** section (misuse, single-provider & shock-period limitations)
+- [ ] **Authors & Work Split** section — drafted in `README.md`; finalize exact contributions with William & Bastien right before submission
 
 ---
 

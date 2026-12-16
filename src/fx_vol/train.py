@@ -130,12 +130,14 @@ def train_single_lstm(
     eval_test: bool = False,
     verbose: bool = True,
     return_val_preds: bool = False,
+    return_train_preds: bool = False,
 ) -> dict[str, Any]:
     """Train one compact LSTM on chronological train/val split with early stopping.
 
     Restores `copy.deepcopy(model.state_dict())` from the best validation-MSE epoch.
-    Test set is NEVER touched unless `eval_test=True`. With `return_val_preds=True` the
-    best-epoch validation predictions are returned under `_val_preds` (pop before saving).
+    Test set is NEVER touched unless `eval_test=True`. With `return_val_preds=True` or
+    `return_train_preds=True`, best-epoch unshuffled eval predictions are returned under
+    `_val_preds` / `_train_preds` (pop before saving to JSON).
     """
     t0 = time.monotonic()
     set_seed(seed)
@@ -244,6 +246,16 @@ def train_single_lstm(
     }
     if return_val_preds:
         result["_val_preds"] = best_val_preds
+
+    if return_train_preds:
+        train_eval_loader = DataLoader(train_ds, batch_size=512, shuffle=False, num_workers=0)
+        result["_train_preds"] = predict_loader(
+            model,
+            train_eval_loader,
+            dev,
+            target_mean=data.target_mean,
+            target_std=data.target_std,
+        )
 
     if eval_test:
         test_ds = VolatilityWindowDataset(

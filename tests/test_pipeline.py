@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import lzma
 import struct
 from pathlib import Path
@@ -13,6 +14,9 @@ import pytest
 import torch
 
 from fx_vol.ablation import make_no_har_data, make_residual_data
+from fx_vol.ablation_b import compute_bias_shifts_from_residuals, run_pair_ablation_b
+from fx_vol.ablation_c import compute_ablation_c, diebold_mariano_masked, plot_ablation_c
+from fx_vol.analysis import diebold_mariano
 from fx_vol.config import MIN_LOCKED_TARGET_IDX, SEARCH_SPACE
 from fx_vol.data.dataset import (
     VolatilityWindowDataset,
@@ -359,3 +363,292 @@ def test_end_to_end_multiyear_alignment_no_leakage_and_smoke_train(tmp_path: Pat
     assert res_r["val_metrics"]["mse"] == pytest.approx(
         mse_log_rv(prepared.y_raw[val_tgt], final_val), rel=1e-9
     )
+
+    # return_train_preds=True evaluates restored checkpoint unshuffled on train in raw log-RV units
+    res_with_train = train_single_lstm(
+        prepared,
+        smoke_cfg,
+        seed=0,
+        device=torch.device("cpu"),
+        eval_test=True,
+        return_train_preds=True,
+        verbose=False,
+    )
+    res_no_train = train_single_lstm(
+        prepared,
+        smoke_cfg,
+        seed=0,
+        device=torch.device("cpu"),
+        eval_test=True,
+        return_train_preds=False,
+        verbose=False,
+    )
+    y_train_true = prepared.y_raw[prepared.train_end_indices + 1]
+    tr_preds = res_with_train["_train_preds"]
+    assert tr_preds.shape == (len(prepared.train_end_indices),)
+    assert np.all(np.isfinite(tr_preds))
+    # Must be unstandardized (near log-RV mean ~ -6.5, not standardized ~0 or all-zeros)
+    assert abs(float(np.mean(tr_preds)) - float(np.mean(y_train_true))) < 0.5
+    assert mse_log_rv(y_train_true, tr_preds) < 0.1 * mse_log_rv(
+        y_train_true, np.zeros_like(y_train_true)
+    )
+    np.testing.assert_array_equal(res_with_train["_test_preds"], res_no_train["_test_preds"])
+
+    # Verify _train_preds preserves chronological (unshuffled) index alignment via 2-level wave
+    step_data = prepared
+    n_rows = len(prepared.y_raw)
+    step_y = np.where((np.arange(n_rows) // 20) % 2 == 0, -8.0, -4.0).astype(np.float64)
+    step_x = torch.zeros_like(prepared.x_std)
+    step_x[:, 0] = torch.as_tensor((step_y - step_y.mean()) / step_y.std(), dtype=torch.float32)
+    step_prepared = type(prepared)(
+        symbol=step_data.symbol,
+        df=step_data.df,
+        meta=step_data.meta,
+        x_std=step_x,
+        y_std=torch.as_tensor((step_y - step_y.mean()) / step_y.std(), dtype=torch.float32),
+        y_raw=step_y,
+        target_mean=float(step_y.mean()),
+        target_std=float(step_y.std()),
+        train_end_indices=step_data.train_end_indices,
+        val_end_indices=step_data.val_end_indices,
+        test_end_indices=step_data.test_end_indices,
+    )
+    res_step = train_single_lstm(
+        step_prepared,
+        LSTMConfig(seq_len=12, hidden_size=8, num_layers=1, dropout=0.0, lr=5e-2, max_epochs=25),
+        seed=0,
+        device=torch.device("cpu"),
+        eval_test=False,
+        return_train_preds=True,
+        verbose=False,
+    )
+    tr_step_y = step_y[step_data.train_end_indices + 1]
+    tr_step_p = res_step["_train_preds"]
+    low_mask = tr_step_y < -6.0
+    high_mask = tr_step_y > -6.0
+    assert low_mask.any() and high_mask.any()
+    assert float(tr_step_p[high_mask].mean() - tr_step_p[low_mask].mean()) > 1.5
+
+    # End-to-end smoke test of run_pair_ablation_b (2 seeds, exact ensemble shift + guards)
+    ab_base = tmp_path / "ab_results"
+    ab_out = tmp_path / "ab_out"
+    (ab_base / "har").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
+            "target_hour": prepared.df["target_hour"].iloc[prepared.test_end_indices],
+            "target_tau": prepared.df["target_tau"].iloc[prepared.test_end_indices],
+            "y_true": prepared.y_raw[prepared.test_end_indices + 1],
+            "y_pred": har_test_preds,
+        }
+    ).to_parquet(ab_base / "har" / "EURUSD_test_preds.parquet", index=False)
+
+    (ab_base / "search" / "EURUSD").mkdir(parents=True, exist_ok=True)
+    (ab_base / "search" / "EURUSD" / "summary.json").write_text(
+        json.dumps({"best_config": smoke_cfg.__dict__}), encoding="utf-8"
+    )
+    ab_res_root = tmp_path / "ab_res"
+    seed_train_preds_full = []
+    for s in (0, 1):
+        r_full = train_single_lstm(
+            prepared,
+            smoke_cfg,
+            seed=s,
+            device=torch.device("cpu"),
+            eval_test=True,
+            return_train_preds=True,
+            verbose=False,
+        )
+        seed_train_preds_full.append(r_full["_train_preds"])
+        fdir = ab_base / "final" / "EURUSD"
+        fdir.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(
+            {
+                "target_hour": prepared.df["target_hour"].iloc[prepared.test_end_indices],
+                "y_true": prepared.y_raw[prepared.test_end_indices + 1],
+                "y_pred": r_full["_test_preds"],
+            }
+        ).to_parquet(fdir / f"seed_{s}_test_preds.parquet", index=False)
+
+        r_res = train_single_lstm(
+            resid,
+            smoke_cfg,
+            seed=s,
+            device=torch.device("cpu"),
+            eval_test=True,
+            verbose=False,
+        )
+        rdir = ab_res_root / "residual" / "final" / "EURUSD"
+        rdir.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(
+            {
+                "target_hour": prepared.df["target_hour"].iloc[prepared.test_end_indices],
+                "y_true": prepared.y_raw[prepared.test_end_indices + 1],
+                "y_pred": r_res["_test_preds"] + har_next[prepared.test_end_indices + 1],
+            }
+        ).to_parquet(rdir / f"seed_{s}_test_preds.parquet", index=False)
+
+    rep_b = run_pair_ablation_b(
+        "EURUSD",
+        seeds=(0, 1),
+        processed_root=proc_dir,
+        base_results_root=ab_base,
+        ablation_root=ab_res_root,
+        out_root=ab_out,
+        device=torch.device("cpu"),
+    )
+    expected_ens_factors = compute_bias_shifts_from_residuals(
+        y_train_true - np.mean(np.vstack(seed_train_preds_full), axis=0)
+    )
+    assert rep_b["full"]["ens_factors"]["c_duan"] == pytest.approx(
+        expected_ens_factors["c_duan"], rel=1e-12
+    )
+    assert rep_b["full"]["ens_factors"]["c_gaussian"] < rep_b["full"]["c_gaussian_mean"]
+
+    # Corrupting committed HAR test predictions must fail loudly
+    bad_har = pd.read_parquet(ab_base / "har" / "EURUSD_test_preds.parquet")
+    bad_har["y_pred"] = bad_har["y_pred"] + 0.1
+    bad_har.to_parquet(ab_base / "har" / "EURUSD_test_preds.parquet", index=False)
+    with pytest.raises(RuntimeError, match="diverge"):
+        run_pair_ablation_b(
+            "EURUSD",
+            seeds=(0, 1),
+            processed_root=proc_dir,
+            base_results_root=ab_base,
+            ablation_root=ab_res_root,
+            out_root=ab_out,
+            device=torch.device("cpu"),
+        )
+
+
+def test_ablation_b_bias_shifts_math_and_guards() -> None:
+    rng = np.random.default_rng(123)
+    # Right-skewed residuals: Duan smearing E[exp(2*eps)] exceeds Gaussian exp(2*mse)
+    eps = rng.standard_t(df=5, size=20_000) * 0.25
+    eps = eps - eps.mean() + 0.02 * (eps > 0.5)
+    stats = compute_bias_shifts_from_residuals(eps)
+
+    expected_mse = float(np.mean(eps**2))
+    expected_duan = float(np.mean(np.exp(2.0 * eps)))
+    assert stats["train_mse_eval"] == pytest.approx(expected_mse, rel=1e-12)
+    assert stats["c_gaussian"] == pytest.approx(np.exp(2.0 * expected_mse), rel=1e-12)
+    assert stats["c_duan"] == pytest.approx(expected_duan, rel=1e-12)
+    assert stats["c_duan"] > stats["c_gaussian"] > 1.0
+
+    # Shift equivalence: exp(2 * (y_hat + shift)) == c * exp(2 * y_hat)
+    y_hat = np.array([-6.5, -5.8, -7.1])
+    np.testing.assert_allclose(
+        np.exp(2.0 * (y_hat + stats["shift_duan"])),
+        stats["c_duan"] * np.exp(2.0 * y_hat),
+        rtol=1e-12,
+    )
+    np.testing.assert_allclose(
+        np.exp(2.0 * (y_hat + stats["shift_gaussian"])),
+        stats["c_gaussian"] * np.exp(2.0 * y_hat),
+        rtol=1e-12,
+    )
+
+    with pytest.raises(ValueError, match="non-empty and finite"):
+        compute_bias_shifts_from_residuals(np.array([]))
+    with pytest.raises(ValueError, match="Overflow"):
+        compute_bias_shifts_from_residuals(np.array([0.1, 400.0]))
+    with pytest.raises(ValueError, match="Overflow"):
+        compute_bias_shifts_from_residuals(np.array([20.0]))
+
+
+def test_diebold_mariano_masked_preserves_gaps() -> None:
+    rng = np.random.default_rng(99)
+    la = rng.uniform(0.0, 1.0, size=100)
+    lb = rng.uniform(0.0, 1.0, size=100)
+    all_mask = np.ones(100, dtype=bool)
+    dm_full = diebold_mariano(la, lb, max_lag=12)
+    dm_masked = diebold_mariano_masked(la, lb, all_mask, max_lag=12)
+    assert dm_masked["z_stat"] == pytest.approx(dm_full["z_stat"], rel=1e-12)
+    assert dm_masked["p_value"] == pytest.approx(dm_full["p_value"], rel=1e-12)
+
+    # Short series (len <= max_lag) matches analysis.diebold_mariano, and constant diff -> p=0
+    short_la = la[:10]
+    short_lb = lb[:10]
+    dm_short_ref = diebold_mariano(short_la, short_lb, max_lag=24)
+    dm_short_m = diebold_mariano_masked(short_la, short_lb, np.ones(10, dtype=bool), max_lag=24)
+    assert dm_short_m["z_stat"] == pytest.approx(dm_short_ref["z_stat"], rel=1e-12)
+    assert dm_short_m["p_value"] == pytest.approx(dm_short_ref["p_value"], rel=1e-12)
+
+    dm_const = diebold_mariano_masked(
+        np.full(10, 0.25), np.zeros(10), np.ones(10, dtype=bool), max_lag=24
+    )
+    assert dm_const["mean_diff"] == pytest.approx(0.25)
+    assert dm_const["p_value"] == pytest.approx(0.0, abs=1e-12)
+
+    # Sparse mask with spacing > max_lag must yield zero lag-k autocovariance (pure lag-0 SE)
+    sparse_mask = np.zeros(200, dtype=bool)
+    sparse_mask[::30] = True
+    d = np.zeros(200)
+    d[sparse_mask] = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+    dm_sparse = diebold_mariano_masked(d, np.zeros(200), sparse_mask, max_lag=24)
+    n_s = int(sparse_mask.sum())
+    expected_se = float(np.sqrt(np.sum((d[sparse_mask] - d[sparse_mask].mean()) ** 2) / (n_s**2)))
+    expected_z = float(d[sparse_mask].mean()) / expected_se
+    assert dm_sparse["z_stat"] == pytest.approx(expected_z, rel=1e-12)
+
+
+def test_ablation_c_fresh_clone_fallback_and_alignment_guard(tmp_path: Path) -> None:
+    # Build minimal synthetic results tree without processed_root (fresh-clone mode)
+    base_res = tmp_path / "results"
+    ab_res = tmp_path / "results_ablation"
+    hours = pd.date_range("2025-01-02 00:00:00", periods=120, freq="1h", tz="UTC")
+    rng = np.random.default_rng(7)
+
+    for sym in ("EURUSD", "USDCAD", "USDJPY"):
+        y_true = -6.0 + rng.normal(0.0, 0.3, size=len(hours))
+        har_pred = y_true + rng.normal(0.0, 0.25, size=len(hours))
+        full_pred = y_true + rng.normal(0.0, 0.23, size=len(hours))
+        res_pred = y_true + rng.normal(0.0, 0.21, size=len(hours))
+
+        (base_res / "har").mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(
+            {
+                "target_hour": hours,
+                "target_tau": hours.hour,
+                "y_true": y_true,
+                "y_pred": har_pred,
+            }
+        ).to_parquet(base_res / "har" / f"{sym}_test_preds.parquet", index=False)
+
+        for root_dir, pred in (
+            (base_res / "final" / sym, full_pred),
+            (ab_res / "residual" / "final" / sym, res_pred),
+        ):
+            root_dir.mkdir(parents=True, exist_ok=True)
+            (root_dir / "summary.json").write_text('{"seeds": [0]}\n', encoding="utf-8")
+            pd.DataFrame(
+                {"target_hour": hours, "y_true": y_true, "y_pred": pred}
+            ).to_parquet(root_dir / "seed_0_test_preds.parquet", index=False)
+
+    out_dir = tmp_path / "out_c"
+    report = compute_ablation_c(
+        base_results_root=base_res,
+        ablation_root=ab_res,
+        processed_root=tmp_path / "nonexistent_processed",
+        out_root=out_dir,
+    )
+    assert (out_dir / "summary.json").exists()
+    assert report["EURUSD"]["by_prior_return"] is None
+    assert len(report["EURUSD"]["by_session"]) == 5
+    assert len(report["EURUSD"]["by_regime"]) == 3
+
+    fig_path = plot_ablation_c(report, out_path=tmp_path / "ablation_c.png")
+    assert fig_path.exists() and fig_path.stat().st_size > 1000
+
+    # Timestamp misalignment must raise loudly
+    bad_df = pd.read_parquet(ab_res / "residual" / "final" / "EURUSD" / "seed_0_test_preds.parquet")
+    bad_df["target_hour"] = bad_df["target_hour"] + pd.Timedelta(hours=1)
+    bad_df.to_parquet(
+        ab_res / "residual" / "final" / "EURUSD" / "seed_0_test_preds.parquet", index=False
+    )
+    with pytest.raises(ValueError, match="timestamp mismatch"):
+        compute_ablation_c(
+            base_results_root=base_res,
+            ablation_root=ab_res,
+            processed_root=tmp_path / "nonexistent_processed",
+            out_root=out_dir,
+        )
